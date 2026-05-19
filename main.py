@@ -12,22 +12,45 @@ import html as html_mod
 import json
 import os
 import subprocess
+import sys
 import time
 import traceback
 from pathlib import Path
 
 from playwright.async_api import async_playwright
 
+# Import menu functions
+sys.path.insert(0, str(Path(__file__).parent))
+from menu import interactive_menu
+
 # ── Config ────────────────────────────────────────────────────────────────────
-START_URL    = "https://littlecat.vn/stories/phonics-l3/01kn4gwhm812s1ne50x17yhdxk"
-BASE_URL     = "https://littlecat.vn"
+WORK_DIR     = Path(r"C:\Users\ema03\littlecat_automation")
+LINK_FILE    = WORK_DIR / "link.txt"
+
+# Đọc BASE_URL từ link.txt
+def get_base_url() -> str:
+    """Đọc BASE_URL từ link.txt"""
+    default_base = "https://littlecat.vn"
+    try:
+        if LINK_FILE.exists():
+            url = LINK_FILE.read_text(encoding="utf-8").strip()
+            if url:
+                from urllib.parse import urlparse
+                parsed = urlparse(url)
+                return f"{parsed.scheme}://{parsed.netloc}"
+    except Exception:
+        pass
+    return default_base
+
+BASE_URL     = get_base_url()
+START_URL    = f"{BASE_URL}/stories"  # Sẽ được override bởi menu
 EDGE_EXE     = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 EDGE_PROFILE = os.path.join(os.environ["LOCALAPPDATA"], "Microsoft", "Edge", "User Data")
-WORK_DIR     = Path(r"C:\Users\ema03\littlecat_automation")
 VIDEO_DIR    = WORK_DIR / "tmp_video"
 AUDIO_DIR    = WORK_DIR / "tmp_audio"
 LOG_FILE     = WORK_DIR / "progress.log"
 RESULTS_FILE = WORK_DIR / "results.json"
+CONFIG_FILE  = WORK_DIR / "selected_config.json"
 
 WHISPER_MODEL    = "medium"   # more accurate than "small" for children's phonics
 MIN_GAP_SECS     = 0.200      # minimum gap between consecutive steps (visible separation)
@@ -130,6 +153,7 @@ def transcribe_segments(audio_path: Path) -> list:
     No buffer added — boundaries are exactly where words start/end.
     Consecutive steps are separated by at least MIN_GAP_SECS.
     Large gaps (> GAP_FILL_THRESHOLD) are re-scanned to catch quiet speech.
+    Post-process to merge into complete sentences.
     """
     model = get_whisper()
     segs_iter, _ = model.transcribe(
@@ -200,10 +224,81 @@ def transcribe_segments(audio_path: Path) -> list:
                "start": round(r["start"], 3),
                "end":   round(r["end"],   3)} for r in raw]
 
+    # Set step 1 start time to 3 seconds (before enforcing gaps)
+    if result and len(result) > 0:
+        original_start = result[0]["start"]
+        result[0]["start"] = 3.0
+        # Adjust end time if needed to maintain minimum duration
+        if result[0]["end"] < 3.05:
+            result[0]["end"] = round(result[0]["start"] + 0.05, 3)
+        log(f"  Step 1 start time set to 3.0s (was {original_start:.3f}s)")
+
+    # POST-PROCESSING: Merge fragments into complete sentences
+    # A complete sentence should:
+    # 1. Have at least 3 words OR end with punctuation (. ? !)
+    # 2. Not be a single word unless it's a complete exclamation
+    merged = []
+    i = 0
+    while i < len(result):
+        current = result[i]
+        text = current["text"].strip()
+        word_count = len(text.split())
+        
+        # Check if this is a complete sentence
+        ends_with_punct = text.endswith(('.', '?', '!'))
+        is_complete = ends_with_punct or word_count >= 3
+        
+        # If incomplete and there's a next segment, try to merge
+        if not is_complete and i + 1 < len(result):
+            next_seg = result[i + 1]
+            gap = next_seg["start"] - current["end"]
+            
+            # Merge if gap is small (< 2 seconds) - they belong together
+            if gap < 2.0:
+                # Merge current with next
+                merged_text = text + " " + next_seg["text"].strip()
+                merged.append({
+                    "text": merged_text,
+                    "start": current["start"],
+                    "end": next_seg["end"]
+                })
+                i += 2  # Skip next since we merged it
+                continue
+        
+        # Keep as is
+        merged.append(current)
+        i += 1
+    
+    result = merged
+    
+    # Second pass: Merge very short segments (< 2 words) with previous
+    final = []
+    for i, seg in enumerate(result):
+        text = seg["text"].strip()
+        word_count = len(text.split())
+        
+        # If very short and not the first segment, try to merge with previous
+        if word_count < 2 and final:
+            prev = final[-1]
+            gap = seg["start"] - prev["end"]
+            
+            # Merge if gap is reasonable (< 3 seconds)
+            if gap < 3.0:
+                final[-1] = {
+                    "text": prev["text"] + " " + text,
+                    "start": prev["start"],
+                    "end": seg["end"]
+                }
+                continue
+        
+        final.append(seg)
+    
+    result = final
+
     # Enforce minimum gap between consecutive steps
     for i in range(len(result) - 1):
         if result[i]["end"] + MIN_GAP_SECS > result[i + 1]["start"]:
-            raw_mid   = (raw[i]["end"] + raw[i + 1]["start"]) / 2
+            raw_mid   = (result[i]["end"] + result[i + 1]["start"]) / 2
             new_end   = round(raw_mid - MIN_GAP_SECS / 2, 3)
             new_start = round(raw_mid + MIN_GAP_SECS / 2, 3)
 
@@ -242,7 +337,7 @@ def transcribe_segments(audio_path: Path) -> list:
     if gaps_filled:
         log(f"  Gap-fill total: +{gaps_filled} segments")
 
-    log(f"  Whisper: {len(result)} segments")
+    log(f"  Whisper: {len(result)} segments (after merging)")
     return result
 
 
@@ -365,6 +460,147 @@ async def get_lesson_data(page, url: str) -> dict:
         "video_id":    lesson["video_id"],
         "video_url":   video.get("public_url", ""),
     }
+
+
+# ── Validation ────────────────────────────────────────────────────────────────
+
+# Danh sách các cụm từ Whisper thường hallucinate (tự thêm vào)
+HALLUCINATION_PHRASES = [
+    "thanks for watching",
+    "thank you for watching",
+    "please subscribe",
+    "like and subscribe",
+    "don't forget to subscribe",
+    "hit the bell",
+    "turn on notifications",
+    "see you next time",
+    "see you in the next video",
+    "bye bye",
+]
+
+def is_hallucination(text: str) -> bool:
+    """
+    Kiểm tra xem text có phải là hallucination của Whisper không.
+    Whisper thường tự thêm các cụm từ YouTube phổ biến vào khoảng im lặng.
+    """
+    text_lower = text.lower().strip()
+    
+    # Kiểm tra các cụm từ hallucination phổ biến
+    for phrase in HALLUCINATION_PHRASES:
+        if phrase in text_lower:
+            return True
+    
+    return False
+
+
+def is_complete_sentence(text: str) -> bool:
+    """
+    Kiểm tra xem text có phải là câu hoàn chỉnh không.
+    Tiêu chí:
+    - Có ít nhất 3 từ HOẶC
+    - Kết thúc bằng dấu câu (. ? !) HOẶC
+    - Là câu cảm thán ngắn (Oh, Ah, Yes, No, etc.)
+    """
+    text = text.strip()
+    if not text:
+        return False
+    
+    # Đếm số từ
+    words = text.split()
+    word_count = len(words)
+    
+    # Kết thúc bằng dấu câu
+    ends_with_punct = text.endswith(('.', '?', '!'))
+    
+    # Câu cảm thán ngắn hợp lệ
+    short_exclamations = ['oh', 'ah', 'yes', 'no', 'wow', 'hey', 'well', 'so', 'now', 'then']
+    is_exclamation = word_count <= 2 and words[0].lower() in short_exclamations
+    
+    # Câu hoàn chỉnh nếu:
+    # 1. Có >= 3 từ
+    # 2. Kết thúc bằng dấu câu
+    # 3. Là câu cảm thán hợp lệ
+    return word_count >= 3 or ends_with_punct or is_exclamation
+
+
+def validate_and_fix_segments(segments: list) -> list:
+    """
+    Kiểm tra và sửa các segments để đảm bảo mỗi step là câu hoàn chỉnh.
+    Loại bỏ các hallucination của Whisper.
+    Trả về danh sách segments đã được fix.
+    """
+    if not segments:
+        return segments
+    
+    log("  Validating segments...")
+    
+    # Bước 1: Loại bỏ hallucinations
+    filtered = []
+    hallucinations_removed = 0
+    
+    for seg in segments:
+        text = seg["text"].strip()
+        
+        if is_hallucination(text):
+            hallucinations_removed += 1
+            log(f"    Removed hallucination: \"{text}\"", "WARN")
+            continue
+        
+        filtered.append(seg)
+    
+    if hallucinations_removed > 0:
+        log(f"  Removed {hallucinations_removed} hallucination(s)")
+    
+    segments = filtered
+    
+    # Bước 2: Merge các câu chưa hoàn chỉnh
+    fixed = []
+    issues_found = 0
+    
+    i = 0
+    while i < len(segments):
+        current = segments[i]
+        text = current["text"].strip()
+        
+        # Kiểm tra xem câu có hoàn chỉnh không
+        if is_complete_sentence(text):
+            fixed.append(current)
+            i += 1
+            continue
+        
+        # Câu chưa hoàn chỉnh - cần merge
+        issues_found += 1
+        log(f"    Issue #{issues_found}: \"{text[:50]}...\" (incomplete)", "WARN")
+        
+        # Thử merge với segment tiếp theo
+        if i + 1 < len(segments):
+            next_seg = segments[i + 1]
+            gap = next_seg["start"] - current["end"]
+            
+            # Merge nếu gap hợp lý (< 3 giây)
+            if gap < 3.0:
+                merged_text = text + " " + next_seg["text"].strip()
+                merged = {
+                    "text": merged_text,
+                    "start": current["start"],
+                    "end": next_seg["end"]
+                }
+                log(f"      → Merged with next: \"{merged_text[:60]}...\"")
+                fixed.append(merged)
+                i += 2  # Skip next vì đã merge
+                continue
+        
+        # Không thể merge - giữ nguyên nhưng cảnh báo
+        log(f"      → Kept as-is (cannot merge)", "WARN")
+        fixed.append(current)
+        i += 1
+    
+    if issues_found > 0:
+        log(f"  Validation: Fixed {issues_found} incomplete sentences")
+    else:
+        log(f"  Validation: All {len(segments)} segments are complete sentences ✓")
+    
+    return fixed
 
 
 # ── UI interaction ─────────────────────────────────────────────────────────────
@@ -657,10 +893,13 @@ async def process_lesson(page, lesson_url: str, lesson_num: int) -> dict:
         for seg in segments:
             seg["end"] = min(seg["end"], duration)
 
+    # 6. VALIDATE AND FIX segments to ensure complete sentences
+    segments = validate_and_fix_segments(segments)
+
     result["segments"] = len(segments)
 
     # Log all segments
-    log(f"  Segments ({len(segments)} total):")
+    log(f"  Final segments ({len(segments)} total):")
     for s in segments:
         log(f"    [{secs_to_time(s['start'])} -> {secs_to_time(s['end'])}]  \"{s['text'][:60]}\"")
 
@@ -680,7 +919,7 @@ async def process_lesson(page, lesson_url: str, lesson_num: int) -> dict:
     with open(AUDIO_DIR / f"lesson_{lesson_num:02d}_segments.json", "w", encoding="utf-8") as f:
         json.dump(segments, f, indent=2, ensure_ascii=False)
 
-    # 6. Open editor and sync
+    # 7. Open editor and sync
     await page.goto(lesson_url, wait_until="domcontentloaded", timeout=30000)
     await asyncio.sleep(1)
     await click_edit_step(page)
@@ -704,10 +943,86 @@ async def process_lesson(page, lesson_url: str, lesson_num: int) -> dict:
 
 # ── Entry point ────────────────────────────────────────────────────────────────
 
+def print_header(title: str):
+    """In header đẹp"""
+    print("\n" + "=" * 70)
+    print(f"  {title}")
+    print("=" * 70)
+
+
+async def load_or_select_config() -> dict:
+    """Load config từ file hoặc chạy menu để chọn"""
+    
+    # Kiểm tra xem đã có config chưa
+    if CONFIG_FILE.exists():
+        print_header("💾 TÌM THẤY CONFIG TỪ LẦN CHẠY TRƯỚC")
+        
+        try:
+            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                config = json.load(f)
+            
+            print(f"\nLevel: {config.get('level', 'N/A')}")
+            print(f"Story: {config.get('course_name', 'N/A')}")
+            print(f"Lessons: {len(config.get('lesson_urls', []))}")
+            
+            choice = input("\nSử dụng config này? (y/n, mặc định n): ").strip().lower()
+            
+            if choice == "y":
+                print("\n✅ Sử dụng config cũ")
+                return config
+            else:
+                print("\n🗑️  Xóa config cũ, chạy menu mới")
+                CONFIG_FILE.unlink()
+        
+        except Exception as e:
+            print(f"\n⚠️  Lỗi đọc config: {e}")
+            print("Chạy menu mới...")
+    
+    # Chạy menu để chọn
+    print_header("📋 CHỌN LESSONS")
+    
+    result = await interactive_menu()
+    
+    if not result:
+        print("\n❌ Menu đã hủy hoặc không có lựa chọn!")
+        return None
+    
+    # Kiểm tra config đã được tạo chưa
+    if not CONFIG_FILE.exists():
+        print("\n❌ Không tìm thấy config! Menu có thể đã bị lỗi.")
+        return None
+    
+    # Load config vừa tạo
+    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+        config = json.load(f)
+    
+    return config
+
+
 async def run() -> None:
     log("=" * 60)
     log("LittleCat Subtitle Sync v5  (video download + Whisper medium)")
     log("=" * 60)
+
+    # Load hoặc chọn config
+    config = await load_or_select_config()
+    
+    if not config:
+        log("ERROR: No config available", "ERROR")
+        return
+    
+    lesson_urls = config.get("lesson_urls", [])
+    
+    if not lesson_urls:
+        log("ERROR: No lessons in config", "ERROR")
+        return
+    
+    print_header("🚀 BẮT ĐẦU XỬ LÝ")
+    print(f"Level: {config.get('level', 'N/A')}")
+    print(f"Story: {config.get('course_name', 'N/A')}")
+    print(f"Lessons: {len(lesson_urls)}")
+    
+    input("\nNhấn Enter để bắt đầu...")
 
     all_results = []
 
@@ -728,23 +1043,16 @@ async def run() -> None:
         page = ctx.pages[0] if ctx.pages else await ctx.new_page()
 
         try:
-            log(f"Opening course: {START_URL}")
-            await page.goto(START_URL, wait_until="domcontentloaded", timeout=30000)
-            await asyncio.sleep(3)
-
-            props   = await get_page_props(page)
-            lessons = props.get("props", {}).get("course", {}).get("lessons", [])
-            if not lessons:
-                log("ERROR: No lessons found", "ERROR")
-                await page.screenshot(path=str(AUDIO_DIR / "error_no_lessons.png"))
-                return
-
-            lesson_urls = [f"{BASE_URL}/stories/phonics-l3/{l['id']}" for l in lessons]
-            log(f"Found {len(lesson_urls)} lessons")
-
             get_whisper()  # preload model
 
-            for i, url in enumerate(lesson_urls[:110], 1):
+            for i, lesson_info in enumerate(lesson_urls, 1):
+                url = lesson_info.get("url")
+                name = lesson_info.get("name", "Unknown")
+                
+                log(f"\n{'='*60}")
+                log(f"LESSON {i}/{len(lesson_urls)}: {name}")
+                log(f"URL: {url}")
+                
                 try:
                     result = await process_lesson(page, url, i)
                     all_results.append(result)

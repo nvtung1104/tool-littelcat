@@ -1,0 +1,2692 @@
+{
+  "component": "Stories/Index",
+  "props": {
+    "errors": {},
+    "auth": {
+      "user": {
+        "id": 571,
+        "name": "Tung NgVan",
+        "email": "ngvantung1104@gmail.com"
+      }
+    },
+    "impersonating": false,
+    "flash": {
+      "message": null,
+      "error": null,
+      "success": null
+    },
+    "app": {
+      "name": "Little Cat",
+      "url": "https://littlecat.vn"
+    },
+    "ziggy": {
+      "url": "https://littlecat.vn",
+      "port": null,
+      "defaults": [],
+      "routes": {
+        "webhooks.sepay": {
+          "uri": "api/webhooks/sepay",
+          "methods": [
+            "POST"
+          ]
+        },
+        "payments.sepay.ipn": {
+          "uri": "api/payment/ipn",
+          "methods": [
+            "POST"
+          ]
+        },
+        "login": {
+          "uri": "login",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "login.submit": {
+          "uri": "login",
+          "methods": [
+            "POST"
+          ]
+        },
+        "logout": {
+          "uri": "logout",
+          "methods": [
+            "POST"
+          ]
+        },
+        "register": {
+          "uri": "register",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "register.submit": {
+          "uri": "register",
+          "methods": [
+            "POST"
+          ]
+        },
+        "zalo-auth.redirect": {
+          "uri": "auth/zalo-auth/redirect",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "zalo-auth.callback": {
+          "uri": "auth/zalo-auth/callback",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "google-auth.redirect": {
+          "uri": "auth/google/redirect",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "google-auth.callback": {
+          "uri": "auth/google/callback",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "google-auth.callback-compat": {
+          "uri": "auth/google/redirect/callback",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.dashboard": {
+          "uri": "admin",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.dashboard.report": {
+          "uri": "admin/dashboard",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.questions.index": {
+          "uri": "admin/questions",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.questions.create": {
+          "uri": "admin/questions/create",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.questions.store": {
+          "uri": "admin/questions",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.questions.edit": {
+          "uri": "admin/questions/{question}/edit",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "question"
+          ],
+          "bindings": {
+            "question": "id"
+          }
+        },
+        "admin.questions.update": {
+          "uri": "admin/questions/{question}",
+          "methods": [
+            "PUT"
+          ],
+          "parameters": [
+            "question"
+          ],
+          "bindings": {
+            "question": "id"
+          }
+        },
+        "admin.questions.destroy": {
+          "uri": "admin/questions/{question}",
+          "methods": [
+            "DELETE"
+          ],
+          "parameters": [
+            "question"
+          ],
+          "bindings": {
+            "question": "id"
+          }
+        },
+        "admin.questions.bulk-delete": {
+          "uri": "admin/questions/bulk-delete",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.questions.duplicate": {
+          "uri": "admin/questions/{question}/duplicate",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "question"
+          ],
+          "bindings": {
+            "question": "id"
+          }
+        },
+        "admin.questions.create.matched_group": {
+          "uri": "admin/questions/create/matched_group",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.questions.store.matched_group": {
+          "uri": "admin/questions/matched_group",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.questions.edit.matched_group": {
+          "uri": "admin/questions/{question}/edit/matched_group",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "question"
+          ],
+          "bindings": {
+            "question": "id"
+          }
+        },
+        "admin.questions.update.matched_group": {
+          "uri": "admin/questions/{question}/matched_group",
+          "methods": [
+            "PUT"
+          ],
+          "parameters": [
+            "question"
+          ],
+          "bindings": {
+            "question": "id"
+          }
+        },
+        "admin.subjects.index": {
+          "uri": "admin/subjects",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.subjects.create": {
+          "uri": "admin/subjects/create",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.subjects.store": {
+          "uri": "admin/subjects",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.subjects.edit": {
+          "uri": "admin/subjects/{subject}/edit",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "subject"
+          ],
+          "bindings": {
+            "subject": "id"
+          }
+        },
+        "admin.subjects.update": {
+          "uri": "admin/subjects/{subject}",
+          "methods": [
+            "PUT"
+          ],
+          "parameters": [
+            "subject"
+          ],
+          "bindings": {
+            "subject": "id"
+          }
+        },
+        "admin.topics.index": {
+          "uri": "admin/topics",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.topics.create": {
+          "uri": "admin/topics/create",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.topics.store": {
+          "uri": "admin/topics",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.topics.edit": {
+          "uri": "admin/topics/{topic}/edit",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "topic"
+          ],
+          "bindings": {
+            "topic": "id"
+          }
+        },
+        "admin.topics.update": {
+          "uri": "admin/topics/{topic}",
+          "methods": [
+            "PUT"
+          ],
+          "parameters": [
+            "topic"
+          ],
+          "bindings": {
+            "topic": "id"
+          }
+        },
+        "admin.topics.show": {
+          "uri": "admin/topics/{topic}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "topic"
+          ],
+          "bindings": {
+            "topic": "id"
+          }
+        },
+        "admin.topics.destroy": {
+          "uri": "admin/topics/{topic}",
+          "methods": [
+            "DELETE"
+          ],
+          "parameters": [
+            "topic"
+          ],
+          "bindings": {
+            "topic": "id"
+          }
+        },
+        "admin.topics.bulk-delete": {
+          "uri": "admin/topics/bulk-delete",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.topics.duplicate": {
+          "uri": "admin/topics/{topic}/duplicate",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "topic"
+          ],
+          "bindings": {
+            "topic": "id"
+          }
+        },
+        "admin.quizzes.index": {
+          "uri": "admin/quizzes",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.quizzes.create": {
+          "uri": "admin/quizzes/create",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.quizzes.store": {
+          "uri": "admin/quizzes",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.quizzes.edit": {
+          "uri": "admin/quizzes/{quiz}/edit",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "quiz"
+          ],
+          "bindings": {
+            "quiz": "id"
+          }
+        },
+        "admin.quizzes.update": {
+          "uri": "admin/quizzes/{quiz}",
+          "methods": [
+            "PUT"
+          ],
+          "parameters": [
+            "quiz"
+          ],
+          "bindings": {
+            "quiz": "id"
+          }
+        },
+        "admin.orders.index": {
+          "uri": "admin/orders",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.orders.users-search": {
+          "uri": "admin/orders/users/search",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.orders.create": {
+          "uri": "admin/orders/create",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.orders.store": {
+          "uri": "admin/orders",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.orders.edit": {
+          "uri": "admin/orders/{order}/edit",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "order"
+          ],
+          "bindings": {
+            "order": "id"
+          }
+        },
+        "admin.orders.update": {
+          "uri": "admin/orders/{order}",
+          "methods": [
+            "PUT"
+          ],
+          "parameters": [
+            "order"
+          ],
+          "bindings": {
+            "order": "id"
+          }
+        },
+        "admin.orders.update-status": {
+          "uri": "admin/orders/{order}/status",
+          "methods": [
+            "PATCH"
+          ],
+          "parameters": [
+            "order"
+          ],
+          "bindings": {
+            "order": "id"
+          }
+        },
+        "admin.orders.destroy": {
+          "uri": "admin/orders/{order}",
+          "methods": [
+            "DELETE"
+          ],
+          "parameters": [
+            "order"
+          ],
+          "bindings": {
+            "order": "id"
+          }
+        },
+        "admin.users.index": {
+          "uri": "admin/users",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.users.create": {
+          "uri": "admin/users/create",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.users.store": {
+          "uri": "admin/users",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.users.show": {
+          "uri": "admin/users/{user}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "user"
+          ],
+          "bindings": {
+            "user": "id"
+          }
+        },
+        "admin.users.edit": {
+          "uri": "admin/users/{user}/edit",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "user"
+          ],
+          "bindings": {
+            "user": "id"
+          }
+        },
+        "admin.users.update": {
+          "uri": "admin/users/{user}",
+          "methods": [
+            "PUT",
+            "PATCH"
+          ],
+          "parameters": [
+            "user"
+          ],
+          "bindings": {
+            "user": "id"
+          }
+        },
+        "admin.users.destroy": {
+          "uri": "admin/users/{user}",
+          "methods": [
+            "DELETE"
+          ],
+          "parameters": [
+            "user"
+          ],
+          "bindings": {
+            "user": "id"
+          }
+        },
+        "admin.users.toggle-status": {
+          "uri": "admin/users/{user}/toggle-status",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "user"
+          ],
+          "bindings": {
+            "user": "id"
+          }
+        },
+        "admin.users.reset-password": {
+          "uri": "admin/users/{user}/reset-password",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "user"
+          ],
+          "bindings": {
+            "user": "id"
+          }
+        },
+        "admin.users.proxy-login": {
+          "uri": "admin/users/{user}/proxy-login",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "user"
+          ],
+          "bindings": {
+            "user": "id"
+          }
+        },
+        "admin.users.activate": {
+          "uri": "admin/users/{user}/activate",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "user"
+          ],
+          "bindings": {
+            "user": "id"
+          }
+        },
+        "admin.story-access.verified-otps.index": {
+          "uri": "admin/story-access/verified-otps",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.exam-results.index": {
+          "uri": "admin/exam-results",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.exam-results.show": {
+          "uri": "admin/exam-results/{attempt}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "attempt"
+          ],
+          "bindings": {
+            "attempt": "id"
+          }
+        },
+        "admin.exam-results.destroy": {
+          "uri": "admin/exam-results/{attempt}",
+          "methods": [
+            "DELETE"
+          ],
+          "parameters": [
+            "attempt"
+          ],
+          "bindings": {
+            "attempt": "id"
+          }
+        },
+        "admin.exam-results.bulk-delete": {
+          "uri": "admin/exam-results/bulk-delete",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.exam-results.export": {
+          "uri": "admin/exam-results/export",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.quiz-attempts.index": {
+          "uri": "admin/quiz-attempts",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.quiz-attempts.show": {
+          "uri": "admin/quiz-attempts/{attempt}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "attempt"
+          ],
+          "bindings": {
+            "attempt": "id"
+          }
+        },
+        "admin.quiz-attempts.destroy": {
+          "uri": "admin/quiz-attempts/{attempt}",
+          "methods": [
+            "DELETE"
+          ],
+          "parameters": [
+            "attempt"
+          ],
+          "bindings": {
+            "attempt": "id"
+          }
+        },
+        "admin.settings.index": {
+          "uri": "admin/settings",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "admin.settings.update": {
+          "uri": "admin/settings",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.media.upload-image": {
+          "uri": "admin/media/upload-image",
+          "methods": [
+            "POST"
+          ]
+        },
+        "admin.media.list": {
+          "uri": "media-file/list",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "payments.success": {
+          "uri": "payments/success",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "payments.error": {
+          "uri": "payments/error",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "payments.cancel": {
+          "uri": "payments/cancel",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "api.orders.checkout": {
+          "uri": "api/orders/checkout",
+          "methods": [
+            "POST"
+          ]
+        },
+        "api.games.access": {
+          "uri": "api/games/{game}/access",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "game"
+          ],
+          "bindings": {
+            "game": "slug"
+          }
+        },
+        "api.orders.status": {
+          "uri": "api/orders/{order}/status",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "order"
+          ],
+          "bindings": {
+            "order": "id"
+          }
+        },
+        "home.page": {
+          "uri": "/",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "dashboard": {
+          "uri": "dashboard",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "exams.index": {
+          "uri": "exams",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "books.index": {
+          "uri": "books",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "maths.index": {
+          "uri": "maths",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "maths.show": {
+          "uri": "maths/{game}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "game"
+          ],
+          "bindings": {
+            "game": "slug"
+          }
+        },
+        "media.course-image": {
+          "uri": "media/courses/{course}/image",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "course"
+          ],
+          "bindings": {
+            "course": "slug"
+          }
+        },
+        "impersonation.leave": {
+          "uri": "impersonation/leave",
+          "methods": [
+            "POST"
+          ]
+        },
+        "api.translate": {
+          "uri": "api/translate",
+          "methods": [
+            "POST"
+          ]
+        },
+        "stories.index": {
+          "uri": "stories",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "stories.show": {
+          "uri": "stories/{course}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "course"
+          ],
+          "bindings": {
+            "course": "slug"
+          }
+        },
+        "stories.listening": {
+          "uri": "stories/{course}/{lesson}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "course",
+            "lesson"
+          ],
+          "bindings": {
+            "course": "slug",
+            "lesson": "id"
+          }
+        },
+        "stories.reading": {
+          "uri": "stories/{course}/{lesson}/reading",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "course",
+            "lesson"
+          ],
+          "bindings": {
+            "course": "slug",
+            "lesson": "id"
+          }
+        },
+        "stories.voice-acting": {
+          "uri": "stories/{course}/{lesson}/voice-acting",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "course",
+            "lesson"
+          ],
+          "bindings": {
+            "course": "slug",
+            "lesson": "id"
+          }
+        },
+        "stories.voice-acting.recordings.store": {
+          "uri": "stories/{course}/{lesson}/voice-acting/recordings",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "course",
+            "lesson"
+          ],
+          "bindings": {
+            "course": "slug",
+            "lesson": "id"
+          }
+        },
+        "stories.voice-acting.recordings.view": {
+          "uri": "stories/{course}/{lesson}/voice-acting/recordings/{recording}/view",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "course",
+            "lesson",
+            "recording"
+          ],
+          "bindings": {
+            "course": "slug",
+            "lesson": "id",
+            "recording": "id"
+          }
+        },
+        "stories.voice-acting.recordings.status": {
+          "uri": "stories/{course}/{lesson}/voice-acting/recordings/{recording}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "course",
+            "lesson",
+            "recording"
+          ],
+          "bindings": {
+            "course": "slug",
+            "lesson": "id",
+            "recording": "id"
+          }
+        },
+        "stories.quiz": {
+          "uri": "stories/{course}/{lesson}/quiz",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "course",
+            "lesson"
+          ],
+          "bindings": {
+            "course": "slug",
+            "lesson": "id"
+          }
+        },
+        "stories.history.update": {
+          "uri": "stories/{course}/{lesson}/history",
+          "methods": [
+            "PUT"
+          ],
+          "parameters": [
+            "course",
+            "lesson"
+          ],
+          "bindings": {
+            "course": "slug",
+            "lesson": "id"
+          }
+        },
+        "stories.lesson-order.update": {
+          "uri": "stories/{course}/lesson-order",
+          "methods": [
+            "PUT"
+          ],
+          "parameters": [
+            "course"
+          ],
+          "bindings": {
+            "course": "slug"
+          }
+        },
+        "media.video": {
+          "uri": "media/videos/{video}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "video"
+          ],
+          "bindings": {
+            "video": "id"
+          }
+        },
+        "media.video-voice-acting": {
+          "uri": "media/videos/{video}/voice-acting",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "video"
+          ],
+          "bindings": {
+            "video": "id"
+          }
+        },
+        "media.video-subtitle-vtt": {
+          "uri": "media/videos/{video}/subtitle-vtt",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "video"
+          ],
+          "bindings": {
+            "video": "id"
+          }
+        },
+        "media.video-steps.bulk-update": {
+          "uri": "media/videos/{video}/steps/bulk-update",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "video"
+          ],
+          "bindings": {
+            "video": "id"
+          }
+        },
+        "profile.show": {
+          "uri": "profile",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "profile.orders": {
+          "uri": "profile/orders",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "profile.updateProfile": {
+          "uri": "profile/update",
+          "methods": [
+            "POST"
+          ]
+        },
+        "password.setting.show": {
+          "uri": "password-setting",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "password.setting.update": {
+          "uri": "password-setting/update",
+          "methods": [
+            "POST"
+          ]
+        },
+        "quizzes.show": {
+          "uri": "quizzes/{quiz}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "quiz"
+          ],
+          "bindings": {
+            "quiz": "id"
+          }
+        },
+        "quizzes.start": {
+          "uri": "quizzes/{quiz}/start",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "quiz"
+          ],
+          "bindings": {
+            "quiz": "id"
+          }
+        },
+        "quizzes.submit": {
+          "uri": "quizzes/{quiz}/submit",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "quiz"
+          ],
+          "bindings": {
+            "quiz": "id"
+          }
+        },
+        "quiz.results.index": {
+          "uri": "quiz-results",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "quiz.results.show": {
+          "uri": "quiz-results/{attempt}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "attempt"
+          ],
+          "bindings": {
+            "attempt": "id"
+          }
+        },
+        "quiz.statistics": {
+          "uri": "quiz-statistics",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "profile.report": {
+          "uri": "profile-report",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "profile.voice-actings": {
+          "uri": "profile/voice-actings",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "bank-questions.index": {
+          "uri": "bank-questions",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "bank-questions.create": {
+          "uri": "bank-questions/create",
+          "methods": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        "bank-questions.edit": {
+          "uri": "bank-questions/{question}/edit",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "question"
+          ],
+          "bindings": {
+            "question": "id"
+          }
+        },
+        "bank-questions.store": {
+          "uri": "bank-questions",
+          "methods": [
+            "POST"
+          ]
+        },
+        "bank-questions.update": {
+          "uri": "bank-questions/{question}",
+          "methods": [
+            "PUT"
+          ],
+          "parameters": [
+            "question"
+          ],
+          "bindings": {
+            "question": "id"
+          }
+        },
+        "bank-questions.test": {
+          "uri": "test-question/{question}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "question"
+          ],
+          "bindings": {
+            "question": "id"
+          }
+        },
+        "games.histories.index": {
+          "uri": "games/{game}/histories",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "game"
+          ],
+          "bindings": {
+            "game": "slug"
+          }
+        },
+        "games.histories.top-users": {
+          "uri": "games/{game}/leaderboard-top10",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "parameters": [
+            "game"
+          ],
+          "bindings": {
+            "game": "slug"
+          }
+        },
+        "games.histories.store": {
+          "uri": "games/{game}/histories",
+          "methods": [
+            "POST"
+          ],
+          "parameters": [
+            "game"
+          ],
+          "bindings": {
+            "game": "slug"
+          }
+        },
+        "bug-reports.store": {
+          "uri": "bug-reports",
+          "methods": [
+            "POST"
+          ]
+        },
+        "storage.local": {
+          "uri": "storage/{path}",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "wheres": {
+            "path": ".*"
+          },
+          "parameters": [
+            "path"
+          ]
+        },
+        "storage.local.upload": {
+          "uri": "storage/{path}",
+          "methods": [
+            "PUT"
+          ],
+          "wheres": {
+            "path": ".*"
+          },
+          "parameters": [
+            "path"
+          ]
+        }
+      },
+      "location": "https://littlecat.vn/stories"
+    },
+    "courses": [
+      {
+        "id": "01kn4gweebfwfsgd75f6vf2cpv",
+        "slug": "l1-bat-and-friends-72-l1",
+        "name": "Bat and Friends",
+        "description": "",
+        "image": "Stories/littlefox/courses/l1-bat-and-friends-72-l1.jpg",
+        "price": null,
+        "lessons_count": 72,
+        "image_url": "https://littlecat.vn/media/courses/l1-bat-and-friends-72-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gwees3j09pnps0j17jan1",
+            "course_id": "01kn4gweebfwfsgd75f6vf2cpv",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:22.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gweebfwfsgd75f6vf2cpv",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwen22eqfg5ez0rjdq0xv",
+        "slug": "l1-the-big-green-forest-l1",
+        "name": "The Big Green Forest",
+        "description": "",
+        "image": "Stories/littlefox/courses/l1-the-big-green-forest-l1.jpg",
+        "price": null,
+        "lessons_count": 24,
+        "image_url": "https://littlecat.vn/media/courses/l1-the-big-green-forest-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gwen7tk0yp3eapvbrfn3v",
+            "course_id": "01kn4gwen22eqfg5ez0rjdq0xv",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:22.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gwen22eqfg5ez0rjdq0xv",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gweqkdampjv5pqarexdx4",
+        "slug": "l1-tire-town-school72-l1",
+        "name": "Tire Town School",
+        "description": "",
+        "image": "Stories/littlefox/courses/l1-tire-town-school72-l1.jpg",
+        "price": null,
+        "lessons_count": 72,
+        "image_url": "https://littlecat.vn/media/courses/l1-tire-town-school72-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gweqtpx238q6phnt236za",
+            "course_id": "01kn4gweqkdampjv5pqarexdx4",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:22.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gweqkdampjv5pqarexdx4",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwezjrxwre4zmpwzadbcv",
+        "slug": "l1-where-am-i-20-l1",
+        "name": "Where Am I",
+        "description": "",
+        "image": "Stories/littlefox/courses/Where-Am-I.jpg",
+        "price": null,
+        "lessons_count": 20,
+        "image_url": "https://littlecat.vn/media/courses/l1-where-am-i-20-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gwezpehph9k60tdgpdvqn",
+            "course_id": "01kn4gwezjrxwre4zmpwzadbcv",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:22.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gwezjrxwre4zmpwzadbcv",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwf1f6cmx2xzpa0q3ws32",
+        "slug": "l1-abc-book-26-l1",
+        "name": "ABC BOOK",
+        "description": "",
+        "image": "Stories/littlefox/courses/l1-abc-book-26-l1.jpg",
+        "price": null,
+        "lessons_count": 26,
+        "image_url": "https://littlecat.vn/media/courses/l1-abc-book-26-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gwf1khym2me2dt428wm68",
+            "course_id": "01kn4gwf1f6cmx2xzpa0q3ws32",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:22.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gwf1f6cmx2xzpa0q3ws32",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwf4hwppw1bvb5q8h4pm5",
+        "slug": "l1-dino-buddies-48-l1",
+        "name": "Dino Buddies",
+        "description": "",
+        "image": "Stories/littlefox/courses/l1-dino-buddies-48-l1.jpg",
+        "price": null,
+        "lessons_count": 25,
+        "image_url": "https://littlecat.vn/media/courses/l1-dino-buddies-48-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gwf6ct84y5bw75gs82gg2",
+            "course_id": "01kn4gwf4hwppw1bvb5q8h4pm5",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:23.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gwf4hwppw1bvb5q8h4pm5",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwf9bnde1hk5tddew8m2t",
+        "slug": "l1-mrs-kellys-class-36-l1",
+        "name": "Mrs. Kelly's Class",
+        "description": "",
+        "image": "Stories/littlefox/courses/Mrs-Kelly-Class.jpg",
+        "price": null,
+        "lessons_count": 36,
+        "image_url": "https://littlecat.vn/media/courses/l1-mrs-kellys-class-36-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gwf9exs74vnhvdsvfhjh7",
+            "course_id": "01kn4gwf9bnde1hk5tddew8m2t",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:23.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gwf9bnde1hk5tddew8m2t",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwfcbgkz1y09mn6w2ppca",
+        "slug": "l1-who-am-i-24-l1",
+        "name": "Who Am I",
+        "description": "",
+        "image": "Stories/littlefox/courses/Who-Am-I.jpg",
+        "price": null,
+        "lessons_count": 43,
+        "image_url": "https://littlecat.vn/media/courses/l1-who-am-i-24-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gwfcfrdng0530vk6drf7t",
+            "course_id": "01kn4gwfcbgkz1y09mn6w2ppca",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:23.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gwfcbgkz1y09mn6w2ppca",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwfg9stp7amft1q4bmbs7",
+        "slug": "l1-word-families-20-l1",
+        "name": "Word families",
+        "description": "",
+        "image": "Stories/littlefox/courses/l1-word-families-20-l1.jpg",
+        "price": null,
+        "lessons_count": 19,
+        "image_url": "https://littlecat.vn/media/courses/l1-word-families-20-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gwfgc4fbtx4m1p95bawz1",
+            "course_id": "01kn4gwfg9stp7amft1q4bmbs7",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:23.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gwfg9stp7amft1q4bmbs7",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwfj7v3wj8xxf22d5b9ne",
+        "slug": "single-stories-68-l1",
+        "name": "Single Stories",
+        "description": "",
+        "image": "Stories/littlefox/courses/The Single Stories.png",
+        "price": null,
+        "lessons_count": 68,
+        "image_url": "https://littlecat.vn/media/courses/single-stories-68-l1/image",
+        "lessons": [
+          {
+            "id": "01kn4gwfjq21dg8yztndhhn84c",
+            "course_id": "01kn4gwfj7v3wj8xxf22d5b9ne",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:23.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwedw2p39kggaf0arccty",
+            "name": "Level 1",
+            "slug": "level-1",
+            "pivot": {
+              "course_id": "01kn4gwfj7v3wj8xxf22d5b9ne",
+              "tag_id": "01kn4gwedw2p39kggaf0arccty"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwfsph9gchst8v9x0dz1f",
+        "slug": "bird-and-kip72-l2",
+        "name": "Bird and Kip",
+        "description": "",
+        "image": "Stories/littlefox/courses/bird-and-kip72-l2.jpg",
+        "price": null,
+        "lessons_count": 72,
+        "image_url": "https://littlecat.vn/media/courses/bird-and-kip72-l2/image",
+        "lessons": [
+          {
+            "id": "01kn4gwfswkwwjfs0xfrzn97gk",
+            "course_id": "01kn4gwfsph9gchst8v9x0dz1f",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:23.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee1tryga7thfnedv3vg",
+            "name": "Level 2",
+            "slug": "level-2",
+            "pivot": {
+              "course_id": "01kn4gwfsph9gchst8v9x0dz1f",
+              "tag_id": "01kn4gwee1tryga7thfnedv3vg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwg1m4cw72bj3cs9q6j0p",
+        "slug": "magic-marker73-l2",
+        "name": "Magic Marker",
+        "description": "",
+        "image": "Stories/littlefox/courses/magic-marker73-l2.jpg",
+        "price": null,
+        "lessons_count": 70,
+        "image_url": "https://littlecat.vn/media/courses/magic-marker73-l2/image",
+        "lessons": [
+          {
+            "id": "01kn4gwg1qcaf2adwzgx6vh7n8",
+            "course_id": "01kn4gwg1m4cw72bj3cs9q6j0p",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:23.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee1tryga7thfnedv3vg",
+            "name": "Level 2",
+            "slug": "level-2",
+            "pivot": {
+              "course_id": "01kn4gwg1m4cw72bj3cs9q6j0p",
+              "tag_id": "01kn4gwee1tryga7thfnedv3vg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwg7ez86s10gjpkqk70tv",
+        "slug": "meet-the-animals-l2",
+        "name": "Meet the Animals",
+        "description": "",
+        "image": "Stories/littlefox/courses/meet-the-animals-l2.jpg",
+        "price": null,
+        "lessons_count": 39,
+        "image_url": "https://littlecat.vn/media/courses/meet-the-animals-l2/image",
+        "lessons": [
+          {
+            "id": "01kn4gwg7jn7j8twqt0v2tgznc",
+            "course_id": "01kn4gwg7ez86s10gjpkqk70tv",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:24.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee1tryga7thfnedv3vg",
+            "name": "Level 2",
+            "slug": "level-2",
+            "pivot": {
+              "course_id": "01kn4gwg7ez86s10gjpkqk70tv",
+              "tag_id": "01kn4gwee1tryga7thfnedv3vg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwgbgcq8w9wv22htcssax",
+        "slug": "sam-and-lucky74-l2",
+        "name": "Sam and Lucky",
+        "description": "",
+        "image": "Stories/littlefox/courses/sam-and-lucky74-l2.jpg",
+        "price": null,
+        "lessons_count": 72,
+        "image_url": "https://littlecat.vn/media/courses/sam-and-lucky74-l2/image",
+        "lessons": [
+          {
+            "id": "01kn4gwgbkk9m50rj92ms46nfa",
+            "course_id": "01kn4gwgbgcq8w9wv22htcssax",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:24.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee1tryga7thfnedv3vg",
+            "name": "Level 2",
+            "slug": "level-2",
+            "pivot": {
+              "course_id": "01kn4gwgbgcq8w9wv22htcssax",
+              "tag_id": "01kn4gwee1tryga7thfnedv3vg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwghwr3jzc2ww5aehy16e",
+        "slug": "single-stories67-l2",
+        "name": "Single Stories",
+        "description": "",
+        "image": "Stories/littlefox/courses/The Single Stories.png",
+        "price": null,
+        "lessons_count": 67,
+        "image_url": "https://littlecat.vn/media/courses/single-stories67-l2/image",
+        "lessons": [
+          {
+            "id": "01kn4gwgj2s4h6n89r42j3j98d",
+            "course_id": "01kn4gwghwr3jzc2ww5aehy16e",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:24.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee1tryga7thfnedv3vg",
+            "name": "Level 2",
+            "slug": "level-2",
+            "pivot": {
+              "course_id": "01kn4gwghwr3jzc2ww5aehy16e",
+              "tag_id": "01kn4gwee1tryga7thfnedv3vg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwgryzja2f3aq4xe2acpz",
+        "slug": "the-world-of-peter-rabbit-and-friends-l2",
+        "name": "The Tale of Peter Rabbit",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-world-of-peter-rabbit-and-friends-l2.jpg",
+        "price": null,
+        "lessons_count": 63,
+        "image_url": "https://littlecat.vn/media/courses/the-world-of-peter-rabbit-and-friends-l2/image",
+        "lessons": [
+          {
+            "id": "01kn4gwgs1cbz54f0g2za92pjx",
+            "course_id": "01kn4gwgryzja2f3aq4xe2acpz",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:24.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee1tryga7thfnedv3vg",
+            "name": "Level 2",
+            "slug": "level-2",
+            "pivot": {
+              "course_id": "01kn4gwgryzja2f3aq4xe2acpz",
+              "tag_id": "01kn4gwee1tryga7thfnedv3vg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwh0rxksqkw8m6mkrwakc",
+        "slug": "wacky-ricky100-l2",
+        "name": "Wacky Ricky",
+        "description": "",
+        "image": "Stories/littlefox/courses/wacky-ricky100-l2.jpg",
+        "price": null,
+        "lessons_count": 97,
+        "image_url": "https://littlecat.vn/media/courses/wacky-ricky100-l2/image",
+        "lessons": [
+          {
+            "id": "01kn4gwh0xdcwf224jk46wm7am",
+            "course_id": "01kn4gwh0rxksqkw8m6mkrwakc",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:24.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee1tryga7thfnedv3vg",
+            "name": "Level 2",
+            "slug": "level-2",
+            "pivot": {
+              "course_id": "01kn4gwh0rxksqkw8m6mkrwakc",
+              "tag_id": "01kn4gwee1tryga7thfnedv3vg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwhbgr3knwgqtt9vjbpas",
+        "slug": "cinderella-l3",
+        "name": "Cinderella",
+        "description": "",
+        "image": "Stories/littlefox/courses/cinderella-l3.jpg",
+        "price": null,
+        "lessons_count": 12,
+        "image_url": "https://littlecat.vn/media/courses/cinderella-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwhbnr8kg514q0vezvxvd",
+            "course_id": "01kn4gwhbgr3knwgqtt9vjbpas",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:25.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwhbgr3knwgqtt9vjbpas",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwhcsj1ky0v0f5c8a3mqq",
+        "slug": "hanas-album-l3",
+        "name": "Hana's Album",
+        "description": "",
+        "image": "Stories/littlefox/courses/hanas-album-l3.jpg",
+        "price": null,
+        "lessons_count": 70,
+        "image_url": "https://littlecat.vn/media/courses/hanas-album-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwhczy61bjfygpazgk56j",
+            "course_id": "01kn4gwhcsj1ky0v0f5c8a3mqq",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:25.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwhcsj1ky0v0f5c8a3mqq",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwhm45c4r936rnm8zadab",
+        "slug": "phonics-l3",
+        "name": "Phonics",
+        "description": "",
+        "image": "Stories/littlefox/courses/phonics-l3.jpg",
+        "price": null,
+        "lessons_count": 50,
+        "image_url": "https://littlecat.vn/media/courses/phonics-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwhm812s1ne50x17yhdxk",
+            "course_id": "01kn4gwhm45c4r936rnm8zadab",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:25.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwhm45c4r936rnm8zadab",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwhtp1p5e0j1hpqfvc653",
+        "slug": "single-stories-l3",
+        "name": "Single Stories",
+        "description": "",
+        "image": "Stories/littlefox/courses/The Single Stories.png",
+        "price": null,
+        "lessons_count": 73,
+        "image_url": "https://littlecat.vn/media/courses/single-stories-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwhtw2h50gvcjyf9cnmsm",
+            "course_id": "01kn4gwhtp1p5e0j1hpqfvc653",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:25.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwhtp1p5e0j1hpqfvc653",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwj351s14gzft8hfjq167",
+        "slug": "snow-white-and-the-seven-dwarfs-l3",
+        "name": "Snow White and the Seven Dwarfs",
+        "description": "",
+        "image": "Stories/littlefox/courses/snow-white-and-the-seven-dwarfs-l3.jpg",
+        "price": null,
+        "lessons_count": 12,
+        "image_url": "https://littlecat.vn/media/courses/snow-white-and-the-seven-dwarfs-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwj390369yjt2bn5bkc16",
+            "course_id": "01kn4gwj351s14gzft8hfjq167",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:26.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwj351s14gzft8hfjq167",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwj4b5g2y54n03a8v9fcp",
+        "slug": "south-street-school-l3",
+        "name": "South Street School",
+        "description": "",
+        "image": "Stories/littlefox/courses/south-street-school-l3.jpg",
+        "price": null,
+        "lessons_count": 47,
+        "image_url": "https://littlecat.vn/media/courses/south-street-school-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwj4f5h8aqtp025wzy0wv",
+            "course_id": "01kn4gwj4b5g2y54n03a8v9fcp",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:26.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwj4b5g2y54n03a8v9fcp",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwj9bd74mepcqm42akv4f",
+        "slug": "the-carter-family-l3",
+        "name": "The Carter Family",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-carter-family-l3.jpg",
+        "price": null,
+        "lessons_count": 44,
+        "image_url": "https://littlecat.vn/media/courses/the-carter-family-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwj9fy1pj8kvj0s4g0sp4",
+            "course_id": "01kn4gwj9bd74mepcqm42akv4f",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:26.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwj9bd74mepcqm42akv4f",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwje9kf5fr79k5x6z5gqm",
+        "slug": "the-pet-lovers-club-l3",
+        "name": "The Pet Lovers Club",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-pet-lovers-club-l3.jpg",
+        "price": null,
+        "lessons_count": 46,
+        "image_url": "https://littlecat.vn/media/courses/the-pet-lovers-club-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwjeeqkyzh3q4h1fjndpv",
+            "course_id": "01kn4gwje9kf5fr79k5x6z5gqm",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:26.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwje9kf5fr79k5x6z5gqm",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwjms06ksdtnqwnqstcmn",
+        "slug": "the-wind-in-the-willows-l3",
+        "name": "The Wind in the Willows",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-wind-in-the-willows-l3.jpg",
+        "price": null,
+        "lessons_count": 97,
+        "image_url": "https://littlecat.vn/media/courses/the-wind-in-the-willows-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwjmzccvbxdnkh1c1f0yz",
+            "course_id": "01kn4gwjms06ksdtnqwnqstcmn",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:26.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwjms06ksdtnqwnqstcmn",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwk09443xj8wakc60c402",
+        "slug": "wizard-and-cat-l3",
+        "name": "Wizard and Cat",
+        "description": "",
+        "image": "Stories/littlefox/courses/wizard-and-cat-l3.jpg",
+        "price": null,
+        "lessons_count": 71,
+        "image_url": "https://littlecat.vn/media/courses/wizard-and-cat-l3/image",
+        "lessons": [
+          {
+            "id": "01kn4gwk0gknw88xnt6yy9dqv4",
+            "course_id": "01kn4gwk09443xj8wakc60c402",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:26.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee3sg2jby8zehdqhe54",
+            "name": "Level 3",
+            "slug": "level-3",
+            "pivot": {
+              "course_id": "01kn4gwk09443xj8wakc60c402",
+              "tag_id": "01kn4gwee3sg2jby8zehdqhe54"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwk7y4fyxg689dskwp6rf",
+        "slug": "dannys-adventures-l4",
+        "name": "Danny's Adventures",
+        "description": "",
+        "image": "Stories/littlefox/courses/dannys-adventures-l4.jpg",
+        "price": null,
+        "lessons_count": 99,
+        "image_url": "https://littlecat.vn/media/courses/dannys-adventures-l4/image",
+        "lessons": [
+          {
+            "id": "01kn4gwk82gpfpf13fj8k2py5f",
+            "course_id": "01kn4gwk7y4fyxg689dskwp6rf",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:27.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee5jcwn6b9bbtz6mccw",
+            "name": "Level 4",
+            "slug": "level-4",
+            "pivot": {
+              "course_id": "01kn4gwk7y4fyxg689dskwp6rf",
+              "tag_id": "01kn4gwee5jcwn6b9bbtz6mccw"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwkkyep9ge5acsn77yg3d",
+        "slug": "dr-dolittle-l4",
+        "name": "Dr. Dolittle",
+        "description": "",
+        "image": "Stories/littlefox/courses/dr-dolittle-l4.jpg",
+        "price": null,
+        "lessons_count": 49,
+        "image_url": "https://littlecat.vn/media/courses/dr-dolittle-l4/image",
+        "lessons": [
+          {
+            "id": "01kn4gwkm7trbj862m7pws1rrb",
+            "course_id": "01kn4gwkkyep9ge5acsn77yg3d",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:27.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee5jcwn6b9bbtz6mccw",
+            "name": "Level 4",
+            "slug": "level-4",
+            "pivot": {
+              "course_id": "01kn4gwkkyep9ge5acsn77yg3d",
+              "tag_id": "01kn4gwee5jcwn6b9bbtz6mccw"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwkt0f6zrrayj8r63s50y",
+        "slug": "fun-at-kids-central-l4",
+        "name": "Fun at Kids Central",
+        "description": "",
+        "image": "Stories/littlefox/courses/fun-at-kids-central-l4.jpg",
+        "price": null,
+        "lessons_count": 74,
+        "image_url": "https://littlecat.vn/media/courses/fun-at-kids-central-l4/image",
+        "lessons": [
+          {
+            "id": "01kn4gwkt59n6y987qyqxmth1y",
+            "course_id": "01kn4gwkt0f6zrrayj8r63s50y",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:27.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee5jcwn6b9bbtz6mccw",
+            "name": "Level 4",
+            "slug": "level-4",
+            "pivot": {
+              "course_id": "01kn4gwkt0f6zrrayj8r63s50y",
+              "tag_id": "01kn4gwee5jcwn6b9bbtz6mccw"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwm5b7qmrwsj4d3dqrcvc",
+        "slug": "photo-travels-l4",
+        "name": "Photo Travels",
+        "description": "",
+        "image": "Stories/littlefox/courses/photo-travels-l4.jpg",
+        "price": null,
+        "lessons_count": 126,
+        "image_url": "https://littlecat.vn/media/courses/photo-travels-l4/image",
+        "lessons": [
+          {
+            "id": "01kn4gwm5k4bvx7pdntxj31ryh",
+            "course_id": "01kn4gwm5b7qmrwsj4d3dqrcvc",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:28.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee5jcwn6b9bbtz6mccw",
+            "name": "Level 4",
+            "slug": "level-4",
+            "pivot": {
+              "course_id": "01kn4gwm5b7qmrwsj4d3dqrcvc",
+              "tag_id": "01kn4gwee5jcwn6b9bbtz6mccw"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwmpgk825m2gtj28dheax",
+        "slug": "rocket-girl-l4",
+        "name": "Rocket Girl",
+        "description": "",
+        "image": "Stories/littlefox/courses/rocket-girl-l4.jpg",
+        "price": null,
+        "lessons_count": 71,
+        "image_url": "https://littlecat.vn/media/courses/rocket-girl-l4/image",
+        "lessons": [
+          {
+            "id": "01kn4gwmpnn9xv617dszyg6cnx",
+            "course_id": "01kn4gwmpgk825m2gtj28dheax",
+            "order_number": 36,
+            "created_at": "2026-04-01T05:39:28.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee5jcwn6b9bbtz6mccw",
+            "name": "Level 4",
+            "slug": "level-4",
+            "pivot": {
+              "course_id": "01kn4gwmpgk825m2gtj28dheax",
+              "tag_id": "01kn4gwee5jcwn6b9bbtz6mccw"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwmyjjz1prq09w41jn4c5",
+        "slug": "single-stories-l4",
+        "name": "Single Stories",
+        "description": "",
+        "image": "Stories/littlefox/courses/The Single Stories.png",
+        "price": null,
+        "lessons_count": 88,
+        "image_url": "https://littlecat.vn/media/courses/single-stories-l4/image",
+        "lessons": [
+          {
+            "id": "01kn4gwmys644ptsn9q93smtwa",
+            "course_id": "01kn4gwmyjjz1prq09w41jn4c5",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:28.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee5jcwn6b9bbtz6mccw",
+            "name": "Level 4",
+            "slug": "level-4",
+            "pivot": {
+              "course_id": "01kn4gwmyjjz1prq09w41jn4c5",
+              "tag_id": "01kn4gwee5jcwn6b9bbtz6mccw"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwn93ex0p7f95d0pqtyk8",
+        "slug": "the-wishing-well-l4",
+        "name": "The Wishing Well",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-wishing-well-l4.jpg",
+        "price": null,
+        "lessons_count": 28,
+        "image_url": "https://littlecat.vn/media/courses/the-wishing-well-l4/image",
+        "lessons": [
+          {
+            "id": "01kn4gwn99pwhpf18qgt5zg3j7",
+            "course_id": "01kn4gwn93ex0p7f95d0pqtyk8",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:29.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee5jcwn6b9bbtz6mccw",
+            "name": "Level 4",
+            "slug": "level-4",
+            "pivot": {
+              "course_id": "01kn4gwn93ex0p7f95d0pqtyk8",
+              "tag_id": "01kn4gwee5jcwn6b9bbtz6mccw"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwnd2jpcvm496dv0dfkce",
+        "slug": "thumbelina-l4",
+        "name": "Thumbelina",
+        "description": "",
+        "image": "Stories/littlefox/courses/thumbelina-l4.jpg",
+        "price": null,
+        "lessons_count": 16,
+        "image_url": "https://littlecat.vn/media/courses/thumbelina-l4/image",
+        "lessons": [
+          {
+            "id": "01kn4gwnd7bjfc35wrtcszcgss",
+            "course_id": "01kn4gwnd2jpcvm496dv0dfkce",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:29.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee5jcwn6b9bbtz6mccw",
+            "name": "Level 4",
+            "slug": "level-4",
+            "pivot": {
+              "course_id": "01kn4gwnd2jpcvm496dv0dfkce",
+              "tag_id": "01kn4gwee5jcwn6b9bbtz6mccw"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwnevz6dfhy6nykmqv2nt",
+        "slug": "a-dog-of-flanders-l5",
+        "name": "A Dog of Flanders",
+        "description": "",
+        "image": "Stories/littlefox/courses/a-dog-of-flanders-l5.jpg",
+        "price": null,
+        "lessons_count": 16,
+        "image_url": "https://littlecat.vn/media/courses/a-dog-of-flanders-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwnf0905vgdpj818xq7hy",
+            "course_id": "01kn4gwnevz6dfhy6nykmqv2nt",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:29.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwnevz6dfhy6nykmqv2nt",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwnh03nexc3rcmnwff11h",
+        "slug": "aladdin-and-his-wonderful-lamp-l5",
+        "name": "Aladdin and His Wonderful Lamp",
+        "description": "",
+        "image": "Stories/littlefox/courses/aladdin-and-his-wonderful-lamp-l5.jpg",
+        "price": null,
+        "lessons_count": 24,
+        "image_url": "https://littlecat.vn/media/courses/aladdin-and-his-wonderful-lamp-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwnh69jkcref3e58t738k",
+            "course_id": "01kn4gwnh03nexc3rcmnwff11h",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:29.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwnh03nexc3rcmnwff11h",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwnmjzge4hsjxwh57qnwp",
+        "slug": "gullivers-travels-l5",
+        "name": "Gulliver's Travels",
+        "description": "",
+        "image": "Stories/littlefox/courses/gullivers-travels-l5.jpg",
+        "price": null,
+        "lessons_count": 23,
+        "image_url": "https://littlecat.vn/media/courses/gullivers-travels-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwnmpkypmm120466bmp0t",
+            "course_id": "01kn4gwnmjzge4hsjxwh57qnwp",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:29.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwnmjzge4hsjxwh57qnwp",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwnpzgqmmsv4cfysd69s8",
+        "slug": "hedi-l5",
+        "name": "Heidi",
+        "description": "",
+        "image": "Stories/littlefox/courses/hedi-l5.jpg",
+        "price": null,
+        "lessons_count": 26,
+        "image_url": "https://littlecat.vn/media/courses/hedi-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwnq328ffvr586cg12wrj",
+            "course_id": "01kn4gwnpzgqmmsv4cfysd69s8",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:29.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwnpzgqmmsv4cfysd69s8",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwnvhw0fpmfm2b2ehek6m",
+        "slug": "iggy-the-incredible-inventor-l5",
+        "name": "Iggy the Incredible Inventor",
+        "description": "",
+        "image": "Stories/littlefox/courses/iggy-the-incredible-inventor-l5.jpg",
+        "price": null,
+        "lessons_count": 59,
+        "image_url": "https://littlecat.vn/media/courses/iggy-the-incredible-inventor-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwnvp99862v52gx59eamz",
+            "course_id": "01kn4gwnvhw0fpmfm2b2ehek6m",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:29.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwnvhw0fpmfm2b2ehek6m",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwp4sha6h5p5j5kf1m23e",
+        "slug": "journey-to-the-west-l5",
+        "name": "Journey to the West",
+        "description": "",
+        "image": "Stories/littlefox/courses/journey-to-the-west-l5.jpg",
+        "price": null,
+        "lessons_count": 86,
+        "image_url": "https://littlecat.vn/media/courses/journey-to-the-west-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwp50bc2tah29r5w5b7jh",
+            "course_id": "01kn4gwp4sha6h5p5j5kf1m23e",
+            "order_number": 21,
+            "created_at": "2026-04-01T05:39:30.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwp4sha6h5p5j5kf1m23e",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwphfn2mrxsm1v50t0wj7",
+        "slug": "single-stories-l5",
+        "name": "Single Stories",
+        "description": "",
+        "image": "Stories/littlefox/courses/The Single Stories.png",
+        "price": null,
+        "lessons_count": 103,
+        "image_url": "https://littlecat.vn/media/courses/single-stories-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwphkw9fxz3k2at550g50",
+            "course_id": "01kn4gwphfn2mrxsm1v50t0wj7",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:30.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwphfn2mrxsm1v50t0wj7",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwpy2tbdrhgkzar89khkc",
+        "slug": "the-adventures-of-pinocchio-l5",
+        "name": "The Adventures of Pinocchio",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-adventures-of-pinocchio-l5.jpg",
+        "price": null,
+        "lessons_count": 16,
+        "image_url": "https://littlecat.vn/media/courses/the-adventures-of-pinocchio-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwpy6j9wgsyx485k1amhd",
+            "course_id": "01kn4gwpy2tbdrhgkzar89khkc",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:31.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwpy2tbdrhgkzar89khkc",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwq0141w4ykg7jr7cph3s",
+        "slug": "the-enchantea-castle-l5",
+        "name": "The Enchanted Castle",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-enchantea-castle-l5.jpg",
+        "price": null,
+        "lessons_count": 24,
+        "image_url": "https://littlecat.vn/media/courses/the-enchantea-castle-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwq05b1wgrxcw464jxr2e",
+            "course_id": "01kn4gwq0141w4ykg7jr7cph3s",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:31.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwq0141w4ykg7jr7cph3s",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwq2rv2rjwrjavda9837e",
+        "slug": "the-jungle-book-l5",
+        "name": "The Jungle Book",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-jungle-book-l5.jpg",
+        "price": null,
+        "lessons_count": 22,
+        "image_url": "https://littlecat.vn/media/courses/the-jungle-book-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwq2y0h2qj6xhytz5y403",
+            "course_id": "01kn4gwq2rv2rjwrjavda9837e",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:31.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwq2rv2rjwrjavda9837e",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwq5hrdmpxvh6dke8qmt2",
+        "slug": "the-little-mermaid-l5",
+        "name": "The Little Mermaid",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-little-mermaid-l5.jpg",
+        "price": null,
+        "lessons_count": 14,
+        "image_url": "https://littlecat.vn/media/courses/the-little-mermaid-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwq5nzmtze1zhfvsk6y5d",
+            "course_id": "01kn4gwq5hrdmpxvh6dke8qmt2",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:31.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwq5hrdmpxvh6dke8qmt2",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwq7424pq30trwfb89s2r",
+        "slug": "the-railway-children-l5",
+        "name": "The Railway Children",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-railway-children-l5.jpg",
+        "price": null,
+        "lessons_count": 26,
+        "image_url": "https://littlecat.vn/media/courses/the-railway-children-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwq79h2w10hhrj8s3rhad",
+            "course_id": "01kn4gwq7424pq30trwfb89s2r",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:31.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwq7424pq30trwfb89s2r",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      },
+      {
+        "id": "01kn4gwqabdten1pgr0bdetd5h",
+        "slug": "the-willow-creek-twins-l5",
+        "name": "The Willow Creek Twins",
+        "description": "",
+        "image": "Stories/littlefox/courses/the-willow-creek-twins-l5.jpg",
+        "price": null,
+        "lessons_count": 47,
+        "image_url": "https://littlecat.vn/media/courses/the-willow-creek-twins-l5/image",
+        "lessons": [
+          {
+            "id": "01kn4gwqagfhgabfsatpydqp3z",
+            "course_id": "01kn4gwqabdten1pgr0bdetd5h",
+            "order_number": 1,
+            "created_at": "2026-04-01T05:39:31.000000Z"
+          }
+        ],
+        "tags": [
+          {
+            "id": "01kn4gwee70fj78vzgcs1ynd6a",
+            "name": "Level 5",
+            "slug": "level-5",
+            "pivot": {
+              "course_id": "01kn4gwqabdten1pgr0bdetd5h",
+              "tag_id": "01kn4gwee70fj78vzgcs1ynd6a"
+            }
+          }
+        ]
+      }
+    ],
+    "storyCategories": [],
+    "filters": {
+      "categories": [],
+      "levels": []
+    }
+  },
+  "url": "/stories",
+  "version": "d322e9f6729f980fddf988b0f285f8f2",
+  "clearHistory": false,
+  "encryptHistory": false
+}
