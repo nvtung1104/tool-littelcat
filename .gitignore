@@ -1,0 +1,16 @@
+cat > .gitignore << 'EOF'
+__pycache__/
+*.pyc
+
+edge_profile/
+tmp_audio/
+tmp_video/
+
+*.log
+results.json
+selected_config.json
+
+debug_*
+run_*.log
+
+EOF

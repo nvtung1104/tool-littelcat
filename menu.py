@@ -404,6 +404,8 @@ async def interactive_menu():
                     "id": lesson["id"]
                 })
             
+            # Đoạn code nhập thời gian step 1 đã bị loại bỏ vì thuật toán mới tự động bắt chuẩn thời gian.
+            
             # Hiển thị tóm tắt
             print_header("📋 TÓM TẮT")
             print(f"Level: {selected_level}")

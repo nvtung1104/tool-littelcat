@@ -14,6 +14,8 @@ import os
 import subprocess
 import sys
 import time
+import re
+import difflib
 import traceback
 from pathlib import Path
 
@@ -22,6 +24,7 @@ from playwright.async_api import async_playwright
 # Import menu functions
 sys.path.insert(0, str(Path(__file__).parent))
 from menu import interactive_menu
+from pdf_extractor import extract_steps_from_pdf, find_pdf_for_lesson
 
 # ── Config ────────────────────────────────────────────────────────────────────
 WORK_DIR     = Path(r"C:\Users\ema03\littlecat_automation")
@@ -123,7 +126,7 @@ def _transcribe_slice(audio_path: Path, start_sec: float, end_sec: float) -> lis
             vad_filter=True,
             vad_parameters={"threshold": 0.15, "min_silence_duration_ms": 200, "speech_pad_ms": 50},
             word_timestamps=True,
-            condition_on_previous_text=False,
+            condition_on_previous_text=True,
         )
         found = []
         for seg in segs_iter:
@@ -147,197 +150,119 @@ def _transcribe_slice(audio_path: Path, start_sec: float, end_sec: float) -> lis
             pass
 
 
-def transcribe_segments(audio_path: Path) -> list:
+def transcribe_segments(audio_path: Path, pdf_steps: list) -> list:
     """
-    Transcribe audio → [{text, start, end}] using exact word-level timestamps.
-    No buffer added — boundaries are exactly where words start/end.
-    Consecutive steps are separated by at least MIN_GAP_SECS.
-    Large gaps (> GAP_FILL_THRESHOLD) are re-scanned to catch quiet speech.
-    Post-process to merge into complete sentences.
+    Transcribe audio to get word-level timestamps, then globally map them to PDF steps.
     """
     model = get_whisper()
     segs_iter, _ = model.transcribe(
         str(audio_path),
         language="en",
         vad_filter=True,
-        vad_parameters={
-            "threshold": 0.20,
-            "min_silence_duration_ms": 300,
-            "speech_pad_ms": 100,
-        },
         word_timestamps=True,
-        condition_on_previous_text=False,
     )
 
-    raw = []
+    whisper_words = []
     for seg in segs_iter:
-        text = seg.text.strip()
-        if not text:
-            continue
-        words = list(seg.words or [])
-        if not words:
-            if seg.end - seg.start >= 0.05:
-                raw.append({"text": text, "start": seg.start, "end": seg.end})
-            continue
+        if seg.words:
+            for w in seg.words:
+                whisper_words.append({"word": w.word.strip(), "start": w.start, "end": w.end})
 
-        # Split segment wherever:
-        #   - gap > SPLIT_GAP_SECS (vocabulary words said separately), OR
-        #   - previous word ends a sentence (. ? !) AND gap > SENTENCE_GAP AND
-        #     next word starts with a capital letter
-        group = [words[0]]
-        for w in words[1:]:
-            gap = w.start - group[-1].end
-            prev_text = group[-1].word.strip()
-            next_text = w.word.strip()
-            ends_sentence = prev_text.endswith(('.', '?', '!'))
-            next_is_capital = bool(next_text) and next_text[0].isupper()
-
-            if gap > SPLIT_GAP_SECS:
-                sub_text = "".join(ww.word for ww in group).strip()
-                if sub_text and group[-1].end - group[0].start >= 0.05:
-                    raw.append({"text": sub_text,
-                                "start": group[0].start,
-                                "end":   group[-1].end})
-                group = [w]
-            elif ends_sentence and gap > SENTENCE_GAP and next_is_capital:
-                sub_text = "".join(ww.word for ww in group).strip()
-                if sub_text and group[-1].end - group[0].start >= 0.05:
-                    raw.append({"text": sub_text,
-                                "start": group[0].start,
-                                "end":   group[-1].end})
-                group = [w]
-            else:
-                group.append(w)
-        # last group
-        sub_text = "".join(ww.word for ww in group).strip()
-        if sub_text and group[-1].end - group[0].start >= 0.05:
-            raw.append({"text": sub_text,
-                        "start": group[0].start,
-                        "end":   group[-1].end})
-
-    if not raw:
-        log("  Whisper: 0 segments")
+    if not whisper_words:
+        log("  Whisper: 0 words detected")
         return []
 
-    # Use exact timestamps — no buffer
-    result = [{"text": r["text"],
-               "start": round(r["start"], 3),
-               "end":   round(r["end"],   3)} for r in raw]
-
-    # Set step 1 start time to 3 seconds (before enforcing gaps)
-    if result and len(result) > 0:
-        original_start = result[0]["start"]
-        result[0]["start"] = 3.0
-        # Adjust end time if needed to maintain minimum duration
-        if result[0]["end"] < 3.05:
-            result[0]["end"] = round(result[0]["start"] + 0.05, 3)
-        log(f"  Step 1 start time set to 3.0s (was {original_start:.3f}s)")
-
-    # POST-PROCESSING: Merge fragments into complete sentences
-    # A complete sentence should:
-    # 1. Have at least 3 words OR end with punctuation (. ? !)
-    # 2. Not be a single word unless it's a complete exclamation
-    merged = []
-    i = 0
-    while i < len(result):
-        current = result[i]
-        text = current["text"].strip()
-        word_count = len(text.split())
-        
-        # Check if this is a complete sentence
-        ends_with_punct = text.endswith(('.', '?', '!'))
-        is_complete = ends_with_punct or word_count >= 3
-        
-        # If incomplete and there's a next segment, try to merge
-        if not is_complete and i + 1 < len(result):
-            next_seg = result[i + 1]
-            gap = next_seg["start"] - current["end"]
+    # Global Sequence Alignment (Dynamic Programming)
+    w_words = [re.sub(r'[^\w\s]', '', w["word"].lower()) for w in whisper_words]
+    p_words = []
+    p_word_to_step = []
+    
+    for step_idx, step in enumerate(pdf_steps):
+        words = re.sub(r'[^\w\s]', '', step.lower()).split()
+        if not words:
+            words = ["_empty_"]
+        for w in words:
+            p_words.append(w)
+            p_word_to_step.append(step_idx)
             
-            # Merge if gap is small (< 2 seconds) - they belong together
-            if gap < 2.0:
-                # Merge current with next
-                merged_text = text + " " + next_seg["text"].strip()
-                merged.append({
-                    "text": merged_text,
-                    "start": current["start"],
-                    "end": next_seg["end"]
-                })
-                i += 2  # Skip next since we merged it
-                continue
-        
-        # Keep as is
-        merged.append(current)
-        i += 1
+    n = len(p_words)
+    m = len(w_words)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
     
-    result = merged
-    
-    # Second pass: Merge very short segments (< 2 words) with previous
-    final = []
-    for i, seg in enumerate(result):
-        text = seg["text"].strip()
-        word_count = len(text.split())
+    for i in range(n + 1):
+        dp[i][0] = i
+    for j in range(m + 1):
+        dp[0][j] = j
         
-        # If very short and not the first segment, try to merge with previous
-        if word_count < 2 and final:
-            prev = final[-1]
-            gap = seg["start"] - prev["end"]
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            cost = 0 if p_words[i-1] == w_words[j-1] else 1
+            dp[i][j] = min(dp[i-1][j] + 1, dp[i][j-1] + 1, dp[i-1][j-1] + cost)
             
-            # Merge if gap is reasonable (< 3 seconds)
-            if gap < 3.0:
-                final[-1] = {
-                    "text": prev["text"] + " " + text,
-                    "start": prev["start"],
-                    "end": seg["end"]
-                }
-                continue
-        
-        final.append(seg)
+    i, j = n, m
+    step_times = {step_idx: {"starts": [], "ends": []} for step_idx in range(len(pdf_steps))}
     
-    result = final
+    while i > 0 and j > 0:
+        cost = 0 if p_words[i-1] == w_words[j-1] else 1
+        
+        if dp[i][j] == dp[i-1][j-1] + cost:
+            if cost == 0:
+                # Exact match found on the optimal path
+                step_idx = p_word_to_step[i-1]
+                step_times[step_idx]["starts"].append(whisper_words[j-1]["start"])
+                step_times[step_idx]["ends"].append(whisper_words[j-1]["end"])
+            i -= 1
+            j -= 1
+        elif dp[i][j] == dp[i-1][j] + 1:
+            i -= 1
+        else:
+            j -= 1
+            
+    result = []
+    last_end = 0.0
+    
+    for i, step in enumerate(pdf_steps):
+        starts = step_times[i]["starts"]
+        ends = step_times[i]["ends"]
+        
+        if starts and ends:
+            s_time = min(starts)
+            e_time = max(ends)
+        else:
+            # Interpolate if step completely missed
+            s_time = last_end + 0.1
+            e_time = s_time + max(1.0, len(step.split()) * 0.3)
+            
+        if s_time < last_end:
+            s_time = last_end + 0.1
+            if e_time <= s_time:
+                e_time = s_time + max(1.0, len(step.split()) * 0.3)
+                
+        result.append({"text": step, "start": round(s_time, 3), "end": round(e_time, 3)})
+        last_end = e_time
 
-    # Enforce minimum gap between consecutive steps
+    # Enforce minimum gap between consecutive steps to strictly avoid UI save errors
+    MIN_GAP_SECS = 0.200
     for i in range(len(result) - 1):
         if result[i]["end"] + MIN_GAP_SECS > result[i + 1]["start"]:
-            raw_mid   = (result[i]["end"] + result[i + 1]["start"]) / 2
-            new_end   = round(raw_mid - MIN_GAP_SECS / 2, 3)
-            new_start = round(raw_mid + MIN_GAP_SECS / 2, 3)
+            # They are too close or overlapping. Force them apart.
+            gap_center = (result[i]["end"] + result[i + 1]["start"]) / 2
+            
+            # If the current step becomes too short, push the gap_center forward
+            if gap_center - result[i]["start"] < 0.5:
+                gap_center = result[i]["start"] + 0.5
+                
+            new_end = gap_center - (MIN_GAP_SECS / 2)
+            new_start = gap_center + (MIN_GAP_SECS / 2)
+            
+            result[i]["end"] = round(new_end, 3)
+            result[i+1]["start"] = round(new_start, 3)
+            
+            # If the next step's end time is now earlier than its new start time, push it back
+            if result[i+1]["end"] <= result[i+1]["start"] + 0.5:
+                result[i+1]["end"] = round(result[i+1]["start"] + max(1.0, len(result[i+1]["text"].split()) * 0.3), 3)
 
-            if new_end > result[i]["start"] + 0.05:
-                result[i]["end"] = new_end
-            else:
-                result[i]["end"] = round(result[i]["start"] + 0.05, 3)
-
-            if new_start < result[i + 1]["end"] - 0.05:
-                result[i + 1]["start"] = new_start
-            else:
-                result[i + 1]["start"] = round(result[i + 1]["end"] - 0.05, 3)
-
-    # Gap-fill: re-scan any large gap to catch quiet speech missed by full-file VAD
-    gaps_filled = 0
-    i = 0
-    while i < len(result) - 1:
-        gap_start = result[i]["end"]
-        gap_end   = result[i + 1]["start"]
-        if gap_end - gap_start > GAP_FILL_THRESHOLD:
-            # Add 0.3s margin on each side
-            slice_start = max(0.0, gap_start - 0.3)
-            slice_end   = gap_end + 0.3
-            extra = _transcribe_slice(audio_path, slice_start, slice_end)
-            # Keep only segments that fall within the gap (not overlapping existing)
-            extra = [s for s in extra
-                     if s["start"] > result[i]["end"] and s["end"] < result[i + 1]["start"]]
-            if extra:
-                log(f"  Gap-fill [{secs_to_time(gap_start)}-{secs_to_time(gap_end)}]: "
-                    f"+{len(extra)} segment(s)")
-                result = result[:i + 1] + extra + result[i + 1:]
-                gaps_filled += len(extra)
-                i += len(extra)
-        i += 1
-
-    if gaps_filled:
-        log(f"  Gap-fill total: +{gaps_filled} segments")
-
-    log(f"  Whisper: {len(result)} segments (after merging)")
+    log(f"  Whisper + PDF: {len(result)} segments")
     return result
 
 
@@ -578,7 +503,7 @@ def validate_and_fix_segments(segments: list) -> list:
             gap = next_seg["start"] - current["end"]
             
             # Merge nếu gap hợp lý (< 3 giây)
-            if gap < 3.0:
+            if gap < 10.0:  # Increased to merge long pauses
                 merged_text = text + " " + next_seg["text"].strip()
                 merged = {
                     "text": merged_text,
@@ -844,7 +769,7 @@ async def sync_steps_via_ui(page, segments: list, lesson_num: int) -> bool:
 
 # ── Lesson processor ───────────────────────────────────────────────────────────
 
-async def process_lesson(page, lesson_url: str, lesson_num: int) -> dict:
+async def process_lesson(page, lesson_url: str, lesson_num: int, config: dict) -> dict:
     result = {"lesson_num": lesson_num, "url": lesson_url,
               "status": "pending", "segments": 0}
     log(f"\n{'='*60}")
@@ -875,9 +800,22 @@ async def process_lesson(page, lesson_url: str, lesson_num: int) -> dict:
     duration = get_video_duration(video)
     log(f"  Duration: {duration:.1f} s")
 
-    # 5. Whisper transcription
+    level = config.get("level", "Unknown")
+    story_name = config.get("course_name", "Unknown")
+    lesson_name = data.get("lesson_name", "")
+
+    pdf_path = find_pdf_for_lesson(level, story_name, lesson_name)
+    if not pdf_path or not Path(pdf_path).exists():
+        log(f"  No PDF found for lesson {lesson_name}", "ERROR")
+        result["status"] = "error_no_pdf"
+        return result
+        
+    pdf_steps = extract_steps_from_pdf(pdf_path)
+    log(f"  Extracted {len(pdf_steps)} steps from PDF.")
+
+    # 5. Transcription & Alignment
     try:
-        segments = transcribe_segments(audio)
+        segments = transcribe_segments(audio, pdf_steps)
     except Exception as exc:
         log(f"  Whisper error: {str(exc)[:100]}", "ERROR")
         result["status"] = "error_whisper"
@@ -893,8 +831,14 @@ async def process_lesson(page, lesson_url: str, lesson_num: int) -> dict:
         for seg in segments:
             seg["end"] = min(seg["end"], duration)
 
-    # 6. VALIDATE AND FIX segments to ensure complete sentences
-    segments = validate_and_fix_segments(segments)
+    # 6. Save extracted output to text file
+    safe_name = re.sub(r'[^\w\s-]', '', f"{level}_{story_name}_{lesson_name}")
+    txt_file_path = WORK_DIR / f"{safe_name}_steps.txt"
+    
+    with open(txt_file_path, "w", encoding="utf-8") as tf:
+        for i, s in enumerate(segments):
+            tf.write(f"Level: {level} | Story: {story_name} | Bài: {lesson_num} | Lesson: {lesson_name} | Step: {i+1} | Time: {secs_to_time(s['start'])} - {secs_to_time(s['end'])} | Content: {s['text']}\n")
+    log(f"  Saved TXT file: {txt_file_path.name}")
 
     result["segments"] = len(segments)
 
@@ -1054,7 +998,7 @@ async def run() -> None:
                 log(f"URL: {url}")
                 
                 try:
-                    result = await process_lesson(page, url, i)
+                    result = await process_lesson(page, url, i, config)
                     all_results.append(result)
                     log(f"  => Lesson {i}: {result['status']} ({result.get('segments', 0)} segs)")
                 except KeyboardInterrupt:
