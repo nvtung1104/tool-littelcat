@@ -1,0 +1,4 @@
+playwright
+PyMuPDF
+faster-whisper
+yt-dlp
