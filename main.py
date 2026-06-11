@@ -1,39 +1,67 @@
 """
-LittleCat Subtitle Sync — v5
-Flow per lesson:
-  1. Open lesson page → get video URL
-  2. Download full MP4 video (cached in tmp_video/)
-  3. Extract WAV audio from local MP4 (cached)
-  4. Whisper "medium" with word_timestamps=True → precise segment boundaries
-  5. Open editor → delete/add/fill steps → Save
+LittleCat Subtitle Sync — main pipeline.
+
+Per-lesson flow:
+  1. Open lesson page → read Inertia props → get video URL
+  2. Download S3 video → extract 16kHz mono WAV
+  3. PDF → smart-split into speech-unit sentences
+  4. WhisperX transcribe + wav2vec2 align (once)
+  5. DP reconcile (PDF ↔ utterances) → ordered steps with timings
+  6. RMS boundary refinement
+  7. Save TXT + JSON debug
+  8. Open editor → sync steps via UI → click Save Changes
+
+CLI:
+  python main.py --accuracy=balanced
 """
+
 import asyncio
 import html as html_mod
 import json
 import os
+import re
 import subprocess
 import sys
 import time
-import re
-import difflib
 import traceback
 from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 from playwright.async_api import async_playwright
 
-# Import menu functions
 sys.path.insert(0, str(Path(__file__).parent))
-from menu import interactive_menu
-from pdf_extractor import extract_steps_from_pdf, find_pdf_for_lesson
+from config import get_profile
+from forced_aligner import refine_segments
+from menu import display_lesson_confidence_summary, interactive_menu
+from pdf_extractor import extract_sentences_from_pdf, find_pdf_for_lesson
+from reconciler import preload_models, reconcile
+from utils import normalize_advanced
 
-# ── Config ────────────────────────────────────────────────────────────────────
-WORK_DIR     = Path(r"C:\Users\ema03\littlecat_automation")
-LINK_FILE    = WORK_DIR / "link.txt"
 
-# Đọc BASE_URL từ link.txt
-def get_base_url() -> str:
-    """Đọc BASE_URL từ link.txt"""
-    default_base = "https://littlecat.vn"
+# ── Paths ─────────────────────────────────────────────────────────────────────
+WORK_DIR = Path(r"C:\Users\ema03\littlecat_automation")
+LINK_FILE = WORK_DIR / "link.txt"
+AUDIO_DIR = WORK_DIR / "tmp_audio"
+
+LOGS_DIR = WORK_DIR / "logs"
+STEPS_DIR = LOGS_DIR / "steps"
+SCREENSHOTS_DIR = LOGS_DIR / "screenshots"
+SEGMENTS_DIR = LOGS_DIR / "segments"
+DEBUG_DIR = LOGS_DIR / "alignment_debug"
+LOG_FILE = LOGS_DIR / "progress.log"
+RESULTS_FILE = LOGS_DIR / "results.json"
+CONFIG_FILE = WORK_DIR / "selected_config.json"
+
+for d in (AUDIO_DIR, LOGS_DIR, STEPS_DIR, SCREENSHOTS_DIR, SEGMENTS_DIR, DEBUG_DIR):
+    d.mkdir(parents=True, exist_ok=True)
+
+
+# ── Edge / Playwright ─────────────────────────────────────────────────────────
+EDGE_EXE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+EDGE_PROFILE = os.path.join(os.environ["LOCALAPPDATA"], "Microsoft", "Edge", "User Data")
+
+
+def _read_base_url() -> str:
     try:
         if LINK_FILE.exists():
             url = LINK_FILE.read_text(encoding="utf-8").strip()
@@ -43,493 +71,180 @@ def get_base_url() -> str:
                 return f"{parsed.scheme}://{parsed.netloc}"
     except Exception:
         pass
-    return default_base
+    return "https://littlecat.vn"
 
-BASE_URL     = get_base_url()
-START_URL    = f"{BASE_URL}/stories"  # Sẽ được override bởi menu
-EDGE_EXE     = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-EDGE_PROFILE = os.path.join(os.environ["LOCALAPPDATA"], "Microsoft", "Edge", "User Data")
-VIDEO_DIR    = WORK_DIR / "tmp_video"
-AUDIO_DIR    = WORK_DIR / "tmp_audio"
-LOG_FILE     = WORK_DIR / "progress.log"
-RESULTS_FILE = WORK_DIR / "results.json"
-CONFIG_FILE  = WORK_DIR / "selected_config.json"
 
-WHISPER_MODEL    = "medium"   # more accurate than "small" for children's phonics
-MIN_GAP_SECS     = 0.200      # minimum gap between consecutive steps (visible separation)
-SPLIT_GAP_SECS   = 1.500      # hard split when gap between words > 1.5 s (vocabulary)
-SENTENCE_GAP     = 0.300      # split at sentence boundary (. ? !) when pause > 300 ms
+BASE_URL = _read_base_url()
 
-VIDEO_DIR.mkdir(parents=True, exist_ok=True)
-AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+
+# ── Accuracy mode ─────────────────────────────────────────────────────────────
+ACCURACY_MODE = os.environ.get("ACCURACY_MODE", "balanced").lower()
+for arg in sys.argv:
+    if arg.startswith("--accuracy="):
+        ACCURACY_MODE = arg.split("=", 1)[1].lower()
+if ACCURACY_MODE not in ("fast", "balanced", "ultra"):
+    ACCURACY_MODE = "balanced"
+CFG = get_profile(ACCURACY_MODE)
+
 
 # ── Logging ───────────────────────────────────────────────────────────────────
-_log_fh = open(LOG_FILE, "a", encoding="utf-8")
-
-def log(msg: str, level: str = "INFO") -> None:
-    line = f"[{time.strftime('%H:%M:%S')}][{level}] {msg}"
+def _enable_ansi():
     try:
-        print(line.encode("ascii", errors="replace").decode("ascii"), flush=True)
+        import ctypes
+        ctypes.windll.kernel32.SetConsoleMode(
+            ctypes.windll.kernel32.GetStdHandle(-11), 7)
     except Exception:
         pass
-    _log_fh.write(line + "\n")
-    _log_fh.flush()
+
+_enable_ansi()
+_R = "\033[0m"; _B = "\033[1m"; _DIM = "\033[2m"
+_GR = "\033[92m"; _YL = "\033[93m"; _CY = "\033[96m"
+_RD = "\033[91m"; _BL = "\033[94m"; _MG = "\033[95m"; _WH = "\033[97m"
+
+_log_fh = open(LOG_FILE, "a", encoding="utf-8")
 
 
-# ── Time format ───────────────────────────────────────────────────────────────
+def log(msg: str, level: str = "INFO") -> None:
+    ts = time.strftime("%H:%M:%S")
+    _log_fh.write(f"[{ts}][{level}] {msg}\n"); _log_fh.flush()
+    color = {"ERROR": _RD, "WARN": _YL, "OK": _GR, "STEP": _CY,
+             "HEAD": _MG, "DONE": _GR}.get(level, _DIM)
+    sym = {"ERROR": "XX", "WARN": "!!", "OK": "OK", "STEP": "..",
+           "HEAD": "##", "DONE": "**"}.get(level, "..")
+    try:
+        msg_safe = msg.encode("utf-8", errors="replace").decode("utf-8")
+        print(f"  {_DIM}[{ts}]{_R} {color}{_B}{sym}{_R}  {color}{msg_safe}{_R}", flush=True)
+    except Exception:
+        pass
 
+
+# ── Time formatting ───────────────────────────────────────────────────────────
 def secs_to_time(seconds: float) -> str:
-    """Convert seconds → MM:SS.mmm"""
-    seconds = max(0.0, seconds)
-    m  = int(seconds) // 60
-    s  = int(seconds) % 60
-    ms = int(round((seconds % 1) * 1000))
+    seconds = max(0.0, float(seconds))
+    m = int(seconds) // 60
+    s = int(seconds) % 60
+    ms = int(round((seconds - int(seconds)) * 1000))
     if ms >= 1000:
         s += 1; ms = 0
     return f"{m:02d}:{s:02d}.{ms:03d}"
 
 
-# ── Whisper ───────────────────────────────────────────────────────────────────
-_whisper = None
-
-def get_whisper():
-    global _whisper
-    if _whisper is None:
-        log(f"Loading Whisper '{WHISPER_MODEL}'...")
-        from faster_whisper import WhisperModel
-        _whisper = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8")
-        log("Whisper ready.")
-    return _whisper
-
-
-GAP_FILL_THRESHOLD = 4.0   # re-scan any gap larger than this (seconds)
-
-
-def _transcribe_slice(audio_path: Path, start_sec: float, end_sec: float) -> list:
-    """Transcribe a sub-slice of audio and return [{text,start,end}] with absolute times."""
-    import tempfile
-    fd, tmp_str = tempfile.mkstemp(suffix=".wav")
-    import os; os.close(fd)
-    tmp = Path(tmp_str)
+def _parse_time(t: str) -> float:
     try:
-        r = subprocess.run(
-            ["ffmpeg", "-y", "-i", str(audio_path),
-             "-ss", str(start_sec), "-t", str(end_sec - start_sec),
-             str(tmp)],
-            capture_output=True, timeout=30,
-        )
-        if r.returncode != 0 or not tmp.exists():
-            return []
-        model = get_whisper()
-        segs_iter, _ = model.transcribe(
-            str(tmp), language="en",
-            vad_filter=True,
-            vad_parameters={"threshold": 0.15, "min_silence_duration_ms": 200, "speech_pad_ms": 50},
-            word_timestamps=True,
-            condition_on_previous_text=True,
-        )
-        found = []
-        for seg in segs_iter:
-            text = seg.text.strip()
-            if not text:
-                continue
-            words = list(seg.words or [])
-            if words:
-                abs_start = start_sec + words[0].start
-                abs_end   = start_sec + words[-1].end
-            else:
-                abs_start = start_sec + seg.start
-                abs_end   = start_sec + seg.end
-            if abs_end - abs_start >= 0.05:
-                found.append({"text": text, "start": abs_start, "end": abs_end})
-        return found
-    finally:
-        try:
-            tmp.unlink(missing_ok=True)
-        except Exception:
-            pass
+        t = (t or "").strip()
+        if not t:
+            return -1.0
+        parts = t.split(":")
+        if len(parts) == 2:
+            return int(parts[0]) * 60 + float(parts[1])
+        return float(t)
+    except Exception:
+        return -1.0
 
 
-def transcribe_segments(audio_path: Path, pdf_steps: list) -> list:
-    """
-    Transcribe audio to get word-level timestamps, then globally map them to PDF steps.
-    """
-    model = get_whisper()
-    segs_iter, _ = model.transcribe(
-        str(audio_path),
-        language="en",
-        vad_filter=True,
-        word_timestamps=True,
-    )
+# ── Audio download ────────────────────────────────────────────────────────────
+def is_valid_wav(path: Path) -> bool:
+    if not path.exists() or path.stat().st_size < 5000:
+        return False
+    try:
+        import wave
+        import numpy as np
+        with wave.open(str(path), "rb") as wf:
+            if wf.getnchannels() != 1 or wf.getsampwidth() != 2 or wf.getframerate() != 16000:
+                return False
+            frames = wf.readframes(wf.getnframes())
+            samples = np.frombuffer(frames, dtype=np.int16)
+            if len(samples) == 0 or np.max(np.abs(samples)) < 10:
+                return False
+        return True
+    except Exception:
+        return False
 
-    whisper_words = []
-    for seg in segs_iter:
-        if seg.words:
-            for w in seg.words:
-                whisper_words.append({"word": w.word.strip(), "start": w.start, "end": w.end})
-
-    if not whisper_words:
-        log("  Whisper: 0 words detected")
-        return []
-
-    # Global Sequence Alignment (Dynamic Programming)
-    w_words = [re.sub(r'[^\w\s]', '', w["word"].lower()) for w in whisper_words]
-    p_words = []
-    p_word_to_step = []
-    
-    for step_idx, step in enumerate(pdf_steps):
-        words = re.sub(r'[^\w\s]', '', step.lower()).split()
-        if not words:
-            words = ["_empty_"]
-        for w in words:
-            p_words.append(w)
-            p_word_to_step.append(step_idx)
-            
-    n = len(p_words)
-    m = len(w_words)
-    dp = [[0] * (m + 1) for _ in range(n + 1)]
-    
-    for i in range(n + 1):
-        dp[i][0] = i
-    for j in range(m + 1):
-        dp[0][j] = j
-        
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            cost = 0 if p_words[i-1] == w_words[j-1] else 1
-            dp[i][j] = min(dp[i-1][j] + 1, dp[i][j-1] + 1, dp[i-1][j-1] + cost)
-            
-    i, j = n, m
-    step_times = {step_idx: {"starts": [], "ends": []} for step_idx in range(len(pdf_steps))}
-    
-    while i > 0 and j > 0:
-        cost = 0 if p_words[i-1] == w_words[j-1] else 1
-        
-        if dp[i][j] == dp[i-1][j-1] + cost:
-            if cost == 0:
-                # Exact match found on the optimal path
-                step_idx = p_word_to_step[i-1]
-                step_times[step_idx]["starts"].append(whisper_words[j-1]["start"])
-                step_times[step_idx]["ends"].append(whisper_words[j-1]["end"])
-            i -= 1
-            j -= 1
-        elif dp[i][j] == dp[i-1][j] + 1:
-            i -= 1
-        else:
-            j -= 1
-            
-    result = []
-    last_end = 0.0
-    
-    for i, step in enumerate(pdf_steps):
-        starts = step_times[i]["starts"]
-        ends = step_times[i]["ends"]
-        
-        if starts and ends:
-            s_time = min(starts)
-            e_time = max(ends)
-        else:
-            # Interpolate if step completely missed
-            s_time = last_end + 0.1
-            e_time = s_time + max(1.0, len(step.split()) * 0.3)
-            
-        if s_time < last_end:
-            s_time = last_end + 0.1
-            if e_time <= s_time:
-                e_time = s_time + max(1.0, len(step.split()) * 0.3)
-                
-        result.append({"text": step, "start": round(s_time, 3), "end": round(e_time, 3)})
-        last_end = e_time
-
-    # Enforce minimum gap between consecutive steps to strictly avoid UI save errors
-    MIN_GAP_SECS = 0.200
-    for i in range(len(result) - 1):
-        if result[i]["end"] + MIN_GAP_SECS > result[i + 1]["start"]:
-            # They are too close or overlapping. Force them apart.
-            gap_center = (result[i]["end"] + result[i + 1]["start"]) / 2
-            
-            # If the current step becomes too short, push the gap_center forward
-            if gap_center - result[i]["start"] < 0.5:
-                gap_center = result[i]["start"] + 0.5
-                
-            new_end = gap_center - (MIN_GAP_SECS / 2)
-            new_start = gap_center + (MIN_GAP_SECS / 2)
-            
-            result[i]["end"] = round(new_end, 3)
-            result[i+1]["start"] = round(new_start, 3)
-            
-            # If the next step's end time is now earlier than its new start time, push it back
-            if result[i+1]["end"] <= result[i+1]["start"] + 0.5:
-                result[i+1]["end"] = round(result[i+1]["start"] + max(1.0, len(result[i+1]["text"].split()) * 0.3), 3)
-
-    log(f"  Whisper + PDF: {len(result)} segments")
-    return result
-
-
-# ── Video / Audio ──────────────────────────────────────────────────────────────
 
 async def resolve_s3_url(page, video_url: str) -> str:
     tab = await page.context.new_page()
-    s3_url = None
+    s3 = None
     try:
         resp = await tab.goto(video_url, wait_until="load", timeout=20000)
         if resp:
             url = resp.url
-            ct  = resp.headers.get("content-type", "")
+            ct = resp.headers.get("content-type", "")
             if "video" in ct or "mp4" in ct or "s3" in url or url.endswith(".mp4"):
-                s3_url = url
-        if not s3_url:
-            t = tab.url
-            if "s3" in t or ".mp4" in t:
-                s3_url = t
+                s3 = url
+        if not s3 and ("s3" in tab.url or ".mp4" in tab.url):
+            s3 = tab.url
     except Exception as exc:
         log(f"  resolve_s3: {str(exc)[:80]}", "WARN")
     finally:
-        try:
-            await tab.close()
-        except Exception:
-            pass
-    if s3_url:
-        log(f"  S3: {s3_url[:80]}")
-    return s3_url or video_url
+        try: await tab.close()
+        except Exception: pass
+    return s3 or video_url
 
 
-async def download_video(page, video_url: str, lesson_id: str) -> Path:
-    """Download full MP4 video (cached). Returns path or None."""
-    mp4 = VIDEO_DIR / f"{lesson_id}.mp4"
-    if mp4.exists() and mp4.stat().st_size > 50_000:
-        log(f"  Video cached: {mp4.name}  ({mp4.stat().st_size // 1024} KB)")
-        return mp4
-
-    log(f"  Downloading video {lesson_id}...")
+async def download_audio(page, video_url: str, lesson_id: str) -> Optional[Path]:
+    wav = AUDIO_DIR / f"{lesson_id}.wav"
+    if is_valid_wav(wav):
+        log(f"  audio cached: {wav.name} ({wav.stat().st_size//1024} KB)")
+        return wav
     s3 = await resolve_s3_url(page, video_url)
     try:
-        # Download audio-only (no video stream) — nhỏ hơn ~10x, tải nhanh hơn
         r = subprocess.run(
-            ["ffmpeg", "-y", "-i", s3, "-vn", "-acodec", "aac", "-b:a", "64k", str(mp4)],
-            capture_output=True, timeout=600, encoding="utf-8", errors="replace",
+            ["ffmpeg", "-y", "-i", s3, "-vn", "-acodec", "pcm_s16le",
+             "-ar", "16000", "-ac", "1", str(wav)],
+            capture_output=True, timeout=600,
+            encoding="utf-8", errors="replace",
         )
-        if r.returncode == 0 and mp4.exists() and mp4.stat().st_size > 1_000:
-            log(f"  Audio-only download: {mp4.stat().st_size // 1024} KB")
-            return mp4
-        log(f"  ffmpeg rc={r.returncode}: {r.stderr[-200:]}", "WARN")
+        if r.returncode == 0 and is_valid_wav(wav):
+            log(f"  WAV: {wav.stat().st_size//1024} KB")
+            return wav
+        log(f"  ffmpeg rc={r.returncode}: {(r.stderr or '')[-200:]}", "WARN")
     except Exception as exc:
-        log(f"  ffmpeg error: {str(exc)[:100]}", "WARN")
+        log(f"  ffmpeg error: {str(exc)[:120]}", "WARN")
     return None
 
 
-def extract_audio(video_path: Path) -> Path:
-    """Extract 16kHz mono WAV from local MP4 (cached)."""
-    wav = AUDIO_DIR / (video_path.stem + ".wav")
-    if wav.exists() and wav.stat().st_size > 5_000:
-        log(f"  Audio cached: {wav.name}")
-        return wav
-
-    log(f"  Extracting audio from {video_path.name}...")
-    r = subprocess.run(
-        ["ffmpeg", "-y", "-i", str(video_path),
-         "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", str(wav)],
-        capture_output=True, timeout=120, encoding="utf-8", errors="replace",
-    )
-    if r.returncode == 0 and wav.exists() and wav.stat().st_size > 5_000:
-        log(f"  Audio: {wav.stat().st_size // 1024} KB")
-        return wav
-    log(f"  Audio extract failed: {r.stderr[-150:]}", "WARN")
-    return None
-
-
-def get_video_duration(video_path: Path) -> float:
+def get_audio_duration(wav: Path) -> float:
     try:
         r = subprocess.run(
             ["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
-             "-of", "csv=p=0", str(video_path)],
+             "-of", "csv=p=0", str(wav)],
             capture_output=True, text=True, timeout=10,
         )
-        return float(r.stdout.strip())
+        return float((r.stdout or "0").strip())
     except Exception:
         return 0.0
 
 
-# ── Page data ──────────────────────────────────────────────────────────────────
-
-async def get_page_props(page) -> dict:
-    try:
-        raw = await page.eval_on_selector(
-            "[data-page]", "el => el.getAttribute('data-page')"
-        )
-        if raw:
-            return json.loads(html_mod.unescape(raw))
-    except Exception:
-        pass
-    return {}
-
-
-async def get_lesson_data(page, url: str) -> dict:
+# ── Page props ────────────────────────────────────────────────────────────────
+async def get_lesson_data(page, url: str) -> Optional[Dict[str, Any]]:
     try:
         await page.goto(url, wait_until="domcontentloaded", timeout=30000)
         await asyncio.sleep(2)
     except Exception as exc:
-        log(f"  Nav error: {str(exc)[:80]}", "ERROR")
+        log(f"  nav error: {str(exc)[:80]}", "ERROR")
         return None
 
-    props  = await get_page_props(page)
+    try:
+        raw = await page.eval_on_selector(
+            "[data-page]", "el => el.getAttribute('data-page')")
+        props = json.loads(html_mod.unescape(raw)) if raw else {}
+    except Exception:
+        props = {}
+
     lesson = props.get("props", {}).get("lesson")
     if not lesson:
-        log("  No lesson props", "ERROR")
+        log("  no lesson props", "ERROR")
         return None
-
-    video = lesson.get("video", {})
+    video = lesson.get("video", {}) or {}
     return {
-        "lesson_id":   lesson["id"],
+        "lesson_id": lesson["id"],
         "lesson_name": lesson.get("name", ""),
-        "video_id":    lesson["video_id"],
-        "video_url":   video.get("public_url", ""),
+        "video_id": lesson.get("video_id"),
+        "video_url": video.get("public_url", ""),
     }
 
 
-# ── Validation ────────────────────────────────────────────────────────────────
-
-# Danh sách các cụm từ Whisper thường hallucinate (tự thêm vào)
-HALLUCINATION_PHRASES = [
-    "thanks for watching",
-    "thank you for watching",
-    "please subscribe",
-    "like and subscribe",
-    "don't forget to subscribe",
-    "hit the bell",
-    "turn on notifications",
-    "see you next time",
-    "see you in the next video",
-    "bye bye",
-]
-
-def is_hallucination(text: str) -> bool:
-    """
-    Kiểm tra xem text có phải là hallucination của Whisper không.
-    Whisper thường tự thêm các cụm từ YouTube phổ biến vào khoảng im lặng.
-    """
-    text_lower = text.lower().strip()
-    
-    # Kiểm tra các cụm từ hallucination phổ biến
-    for phrase in HALLUCINATION_PHRASES:
-        if phrase in text_lower:
-            return True
-    
-    return False
-
-
-def is_complete_sentence(text: str) -> bool:
-    """
-    Kiểm tra xem text có phải là câu hoàn chỉnh không.
-    Tiêu chí:
-    - Có ít nhất 3 từ HOẶC
-    - Kết thúc bằng dấu câu (. ? !) HOẶC
-    - Là câu cảm thán ngắn (Oh, Ah, Yes, No, etc.)
-    """
-    text = text.strip()
-    if not text:
-        return False
-    
-    # Đếm số từ
-    words = text.split()
-    word_count = len(words)
-    
-    # Kết thúc bằng dấu câu
-    ends_with_punct = text.endswith(('.', '?', '!'))
-    
-    # Câu cảm thán ngắn hợp lệ
-    short_exclamations = ['oh', 'ah', 'yes', 'no', 'wow', 'hey', 'well', 'so', 'now', 'then']
-    is_exclamation = word_count <= 2 and words[0].lower() in short_exclamations
-    
-    # Câu hoàn chỉnh nếu:
-    # 1. Có >= 3 từ
-    # 2. Kết thúc bằng dấu câu
-    # 3. Là câu cảm thán hợp lệ
-    return word_count >= 3 or ends_with_punct or is_exclamation
-
-
-def validate_and_fix_segments(segments: list) -> list:
-    """
-    Kiểm tra và sửa các segments để đảm bảo mỗi step là câu hoàn chỉnh.
-    Loại bỏ các hallucination của Whisper.
-    Trả về danh sách segments đã được fix.
-    """
-    if not segments:
-        return segments
-    
-    log("  Validating segments...")
-    
-    # Bước 1: Loại bỏ hallucinations
-    filtered = []
-    hallucinations_removed = 0
-    
-    for seg in segments:
-        text = seg["text"].strip()
-        
-        if is_hallucination(text):
-            hallucinations_removed += 1
-            log(f"    Removed hallucination: \"{text}\"", "WARN")
-            continue
-        
-        filtered.append(seg)
-    
-    if hallucinations_removed > 0:
-        log(f"  Removed {hallucinations_removed} hallucination(s)")
-    
-    segments = filtered
-    
-    # Bước 2: Merge các câu chưa hoàn chỉnh
-    fixed = []
-    issues_found = 0
-    
-    i = 0
-    while i < len(segments):
-        current = segments[i]
-        text = current["text"].strip()
-        
-        # Kiểm tra xem câu có hoàn chỉnh không
-        if is_complete_sentence(text):
-            fixed.append(current)
-            i += 1
-            continue
-        
-        # Câu chưa hoàn chỉnh - cần merge
-        issues_found += 1
-        log(f"    Issue #{issues_found}: \"{text[:50]}...\" (incomplete)", "WARN")
-        
-        # Thử merge với segment tiếp theo
-        if i + 1 < len(segments):
-            next_seg = segments[i + 1]
-            gap = next_seg["start"] - current["end"]
-            
-            # Merge nếu gap hợp lý (< 3 giây)
-            if gap < 10.0:  # Increased to merge long pauses
-                merged_text = text + " " + next_seg["text"].strip()
-                merged = {
-                    "text": merged_text,
-                    "start": current["start"],
-                    "end": next_seg["end"]
-                }
-                log(f"      → Merged with next: \"{merged_text[:60]}...\"")
-                fixed.append(merged)
-                i += 2  # Skip next vì đã merge
-                continue
-        
-        # Không thể merge - giữ nguyên nhưng cảnh báo
-        log(f"      → Kept as-is (cannot merge)", "WARN")
-        fixed.append(current)
-        i += 1
-    
-    if issues_found > 0:
-        log(f"  Validation: Fixed {issues_found} incomplete sentences")
-    else:
-        log(f"  Validation: All {len(segments)} segments are complete sentences ✓")
-    
-    return fixed
-
-
-# ── UI interaction ─────────────────────────────────────────────────────────────
-
+# ── UI sync ───────────────────────────────────────────────────────────────────
 async def click_edit_step(page) -> bool:
     try:
         btn = page.get_by_role("button", name="Edit step")
@@ -540,57 +255,14 @@ async def click_edit_step(page) -> bool:
             return False
         await btn.first.click()
         await asyncio.sleep(1)
-        log("  Clicked 'Edit step'")
         return True
     except Exception as exc:
         log(f"  click_edit_step: {str(exc)[:80]}", "WARN")
         return False
 
 
-TIME_TOLERANCE = 0.5  # seconds — acceptable timing difference between Whisper and UI
-
-
-def _parse_time(t: str) -> float:
-    """Parse MM:SS.mmm → seconds. Returns -1 on failure."""
-    try:
-        t = t.strip()
-        parts = t.split(":")
-        if len(parts) == 2:
-            return int(parts[0]) * 60 + float(parts[1])
-        return float(t)
-    except Exception:
-        return -1.0
-
-
-async def _read_step_values(card) -> dict:
-    """Read {start, end, text} from a step card. Returns {} on failure."""
-    try:
-        inputs = card.locator("input")
-        start_str = await inputs.nth(0).input_value()
-        end_str   = await inputs.nth(1).input_value()
-        ta = card.locator("textarea")
-        if await ta.count() > 0:
-            text = await ta.first.input_value()
-        else:
-            ce = card.locator("[contenteditable='true']")
-            text = (await ce.first.inner_text()) if await ce.count() > 0 else ""
-        return {"start": _parse_time(start_str), "end": _parse_time(end_str), "text": text.strip()}
-    except Exception:
-        return {}
-
-
-def _step_matches(ui: dict, seg: dict) -> bool:
-    """True if UI step timing and text already match the segment."""
-    if not ui or ui["start"] < 0:
-        return False
-    time_ok = (abs(ui["start"] - seg["start"]) <= TIME_TOLERANCE and
-               abs(ui["end"]   - seg["end"])   <= TIME_TOLERANCE)
-    text_ok = ui["text"].lower() == seg["text"].lower()
-    return time_ok and text_ok
-
-
 async def _get_card(page, step_labels, i: int):
-    label  = step_labels.nth(i)
+    label = step_labels.nth(i)
     handle = await label.element_handle()
     if not handle:
         return None, 0
@@ -600,8 +272,7 @@ async def _get_card(page, step_labels, i: int):
             if (!node?.parentElement) break;
             node = node.parentElement;
             const inputs = node.querySelectorAll('input');
-            if (inputs.length >= 2)
-                return {found: true, count: inputs.length};
+            if (inputs.length >= 2) return {found: true, count: inputs.length};
         }
         return {found: false, count: 0};
     }""", handle)
@@ -612,363 +283,382 @@ async def _get_card(page, step_labels, i: int):
 
 
 async def _delete_last_step(page) -> bool:
-    """Click the last 'Remove Step' button and accept the confirmation dialog."""
-    # Register dialog handler BEFORE clicking so it fires when the confirm appears
-    async def _accept_dialog(dialog):
-        await dialog.accept()
-
-    remove_btns = page.locator("button[title='Remove Step']")
-    btn_count = await remove_btns.count()
-    if btn_count > 0:
-        last_btn = remove_btns.nth(btn_count - 1)
-        await last_btn.scroll_into_view_if_needed()
-        page.once("dialog", _accept_dialog)
-        await last_btn.click()
-        await asyncio.sleep(1.5)  # wait for dialog accept + React re-render
+    async def _accept(d): await d.accept()
+    btns = page.locator("button[title='Remove Step']")
+    n = await btns.count()
+    if n > 0:
+        last = btns.nth(n - 1)
+        await last.scroll_into_view_if_needed()
+        page.once("dialog", _accept)
+        await last.click()
+        await asyncio.sleep(1.5)
         return True
-
-    # Fallback selectors
     for sel in ["button[title*='emove']", "button[title*='elete']",
                 "button[title*='rash']", "button[aria-label*='emove']"]:
-        btns = page.locator(sel)
-        n = await btns.count()
+        b = page.locator(sel)
+        n = await b.count()
         if n > 0:
-            page.once("dialog", _accept_dialog)
-            await btns.nth(n - 1).scroll_into_view_if_needed()
-            await btns.nth(n - 1).click()
+            page.once("dialog", _accept)
+            await b.nth(n - 1).scroll_into_view_if_needed()
+            await b.nth(n - 1).click()
             await asyncio.sleep(1.5)
             return True
-
-    log("    No remove button found", "WARN")
+    log("  no remove button found", "WARN")
     return False
 
 
-async def sync_steps_via_ui(page, segments: list, lesson_num: int) -> bool:
+async def _fill_card(card, seg: Dict[str, Any]) -> None:
+    inputs = card.locator("input")
+    await inputs.first.scroll_into_view_if_needed()
+    await inputs.first.fill(secs_to_time(seg["start"]))
+    # No more Tab — pressing Tab can shift focus into the textarea and append
+    # to existing text. fill() with explicit value is reliable.
+    await inputs.nth(1).fill(secs_to_time(seg["end"]))
+
+    text = seg["text"]
+    ta = card.locator("textarea")
+    if await ta.count() > 0:
+        await ta.first.fill(text)
+        return
+    ce = card.locator("[contenteditable='true']")
+    if await ce.count() > 0:
+        # contenteditable can't be filled — clear via keyboard then type
+        await ce.first.click()
+        await ce.first.press("Control+A")
+        await ce.first.press("Delete")
+        await ce.first.type(text)
+
+
+async def sync_steps_via_ui(page, segments: List[Dict[str, Any]], lesson_key: str) -> bool:
+    """Always overwrite every step. We don't trust 'already correct' detection
+    because if the previous run stored bad timings, this run would compute
+    the same bad timings, decide they match, and skip the save — locking the
+    bad state in forever."""
     try:
         await page.wait_for_selector("text=Reading Practice Editor", timeout=15000)
         await asyncio.sleep(1.5)
-        log("  Editor open")
+        log("  editor open")
 
         step_labels = page.locator("text=STEP DETAILS")
-        ui_count    = await step_labels.count()
-        target      = len(segments)
-        log(f"  UI steps: {ui_count}  |  Whisper segments: {target}")
+        ui_count = await step_labels.count()
+        target = len(segments)
+        log(f"  UI steps: {ui_count} -> target: {target}")
 
-        # Delete extra steps (scroll to bottom first so last card is visible)
+        # Adjust step count to match target
         while ui_count > target:
             await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             await asyncio.sleep(0.3)
-            ok = await _delete_last_step(page)
-            await asyncio.sleep(0.5)
+            if not await _delete_last_step(page):
+                break
             new_count = await step_labels.count()
-            if not ok or new_count >= ui_count:
-                log(f"  Delete failed at {ui_count}", "WARN")
+            if new_count >= ui_count:
+                log(f"  delete didn't shrink count ({ui_count})", "WARN")
                 break
             ui_count = new_count
-            log(f"  Deleted -> {ui_count} remaining")
 
-        # Add missing steps
         if target > ui_count:
             add_btn = page.get_by_role("button", name="Add step")
             for _ in range(target - ui_count):
                 await add_btn.click()
                 await asyncio.sleep(0.7)
             ui_count = await step_labels.count()
-            log(f"  Added -> {ui_count}")
+            log(f"  added -> {ui_count}")
 
-        # Check which steps already match — skip those, only fix wrong ones
-        step_match = []
-        for i, seg in enumerate(segments):
-            if i >= ui_count:
-                step_match.append(False)
-                continue
-            card, _ = await _get_card(page, step_labels, i)
-            if card is None:
-                step_match.append(False)
-                continue
-            ui_vals = await _read_step_values(card)
-            step_match.append(_step_matches(ui_vals, seg))
-
-        all_correct = all(step_match)
-        if all_correct:
-            log("  All steps already correct — skipping save")
-            return True
-
-        # Fill only steps that don't match
+        # Always fill every card with our computed values
         filled = 0
-        skipped = 0
         for i, seg in enumerate(segments):
-            if i >= ui_count:
-                break
-
-            if step_match[i]:
-                log(f"    {i+1}: already correct — skip")
-                skipped += 1
-                continue
-
+            # Resolve the locator dynamically to get the latest elements
+            step_labels = page.locator("text=STEP DETAILS")
             card, _ = await _get_card(page, step_labels, i)
             if card is None:
-                log(f"    Step {i+1}: card not found", "WARN")
-                continue
-
-            inputs = card.locator("input")
-
-            await inputs.first.scroll_into_view_if_needed()
-            await inputs.first.fill(secs_to_time(seg["start"]))
-            await page.keyboard.press("Tab")
+                # Wait a bit for the card to render
+                await asyncio.sleep(0.5)
+                step_labels = page.locator("text=STEP DETAILS")
+                card, _ = await _get_card(page, step_labels, i)
+                if card is None:
+                    log(f"  card {i+1} not found, skipping", "WARN")
+                    continue
+            try:
+                await _fill_card(card, seg)
+                filled += 1
+            except Exception as exc:
+                log(f"  fill step {i+1}: {str(exc)[:100]}", "WARN")
             await asyncio.sleep(0.05)
 
-            await inputs.nth(1).fill(secs_to_time(seg["end"]))
-            await page.keyboard.press("Tab")
-            await asyncio.sleep(0.05)
+        log(f"  filled {filled}/{target}")
+        await page.screenshot(path=str(SCREENSHOTS_DIR / f"{lesson_key}_before_save.png"))
 
-            text_filled = False
-            ta = card.locator("textarea")
-            if await ta.count() > 0:
-                await ta.first.fill(seg["text"])
-                text_filled = True
-            if not text_filled:
-                ce = card.locator("[contenteditable='true']")
-                if await ce.count() > 0:
-                    await ce.first.fill(seg["text"])
-
-            log(f"    {i+1}: {secs_to_time(seg['start'])} -> {secs_to_time(seg['end'])}"
-                f"  \"{seg['text'][:55]}\"")
-            filled += 1
-            await asyncio.sleep(0.05)
-
-        log(f"  Filled {filled}/{target} steps  (skipped {skipped} already correct)")
-
-        # Screenshot before save
-        await page.screenshot(path=str(AUDIO_DIR / f"lesson_{lesson_num:02d}_before_save.png"))
-
-        # Save
         await page.get_by_role("button", name="Save Changes").click()
         await asyncio.sleep(3)
 
-        # Detect save errors
+        # Capture any toast/alert that appeared
         for sel in ["[role='alert']", ".alert", ".toast", ".notification"]:
             try:
                 el = page.locator(sel)
                 if await el.count() > 0:
                     txt = (await el.first.text_content() or "").strip()
                     if txt:
-                        log(f"  Save notice: {txt[:120]}", "WARN")
+                        log(f"  notice: {txt[:120]}", "WARN")
                         break
             except Exception:
                 pass
 
-        await page.screenshot(path=str(AUDIO_DIR / f"lesson_{lesson_num:02d}_after_save.png"))
-        log("  Saved")
-        return True
+        await page.screenshot(path=str(SCREENSHOTS_DIR / f"{lesson_key}_after_save.png"))
 
+        # Verify: read back a few cards and confirm they match what we sent
+        ok = await _verify_ui_state(page, segments, sample=min(3, target))
+        if ok:
+            log("  saved + verified", "OK")
+        else:
+            log("  save completed but verification failed", "WARN")
+        return ok
     except Exception as exc:
-        log(f"  sync_steps_via_ui error: {str(exc)[:100]}", "ERROR")
+        log(f"  sync_steps_via_ui error: {str(exc)[:120]}", "ERROR")
         return False
 
 
-# ── Lesson processor ───────────────────────────────────────────────────────────
+async def _verify_ui_state(page, segments: List[Dict[str, Any]], sample: int) -> bool:
+    """Spot-check the first `sample` cards. Tight tolerance to actually catch drift."""
+    if sample <= 0 or not segments:
+        return True
+    step_labels = page.locator("text=STEP DETAILS")
+    ok_count = 0
+    for i in range(sample):
+        card, _ = await _get_card(page, step_labels, i)
+        if card is None:
+            continue
+        try:
+            inputs = card.locator("input")
+            ui_start = _parse_time(await inputs.nth(0).input_value())
+            ui_end = _parse_time(await inputs.nth(1).input_value())
+            ta = card.locator("textarea")
+            if await ta.count() > 0:
+                ui_text = (await ta.first.input_value()) or ""
+            else:
+                ce = card.locator("[contenteditable='true']")
+                ui_text = (await ce.first.inner_text()) if await ce.count() > 0 else ""
+        except Exception:
+            continue
 
-async def process_lesson(page, lesson_url: str, lesson_num: int, config: dict) -> dict:
-    result = {"lesson_num": lesson_num, "url": lesson_url,
-              "status": "pending", "segments": 0}
-    log(f"\n{'='*60}")
-    log(f"LESSON {lesson_num}: {lesson_url}")
+        seg = segments[i]
+        if (abs(ui_start - seg["start"]) <= 0.10
+                and abs(ui_end - seg["end"]) <= 0.10
+                and normalize_advanced(ui_text) == normalize_advanced(seg["text"])):
+            ok_count += 1
+    return ok_count == sample
 
-    # 1. Get lesson/video info
+
+# ── Lesson processor ──────────────────────────────────────────────────────────
+async def process_lesson(page, lesson_url: str, lesson_num: int, total: int, config: dict) -> Dict[str, Any]:
+    result = {"lesson_num": lesson_num, "url": lesson_url, "status": "pending", "segments": 0}
+    t_start = time.time()
+
+    level = config.get("level", "Unknown")
+    story_name = config.get("course_name", "Unknown")
+    course_slug = config.get("course_slug", "course")
+    lesson_key = f"{course_slug}_lesson_{lesson_num:02d}"
+
     data = await get_lesson_data(page, lesson_url)
     if not data:
         result["status"] = "error_no_data"
         return result
 
-    log(f"  {data['lesson_name']}  |  video_id={data['video_id']}")
-    result["lesson_name"] = data["lesson_name"]
+    lesson_name = data["lesson_name"]
+    result["lesson_name"] = lesson_name
 
-    # 2. Download full video
-    video = await download_video(page, data["video_url"], f"lesson_{lesson_num:02d}")
-    if not video:
-        result["status"] = "error_no_video"
-        return result
+    print()
+    print(f"{_BL}{_B}=== Lesson {lesson_num:02d}/{total} — [{level}] {story_name} — {lesson_name} ==={_R}")
+    log(f"video_id={data['video_id']}", "STEP")
 
-    # 3. Extract audio from local video
-    audio = extract_audio(video)
+    # 1. Audio
+    audio = await download_audio(page, data["video_url"], lesson_key)
     if not audio:
         result["status"] = "error_no_audio"
         return result
+    duration = get_audio_duration(audio)
+    log(f"  duration: {duration:.1f}s")
 
-    # 4. Video duration
-    duration = get_video_duration(video)
-    log(f"  Duration: {duration:.1f} s")
-
-    level = config.get("level", "Unknown")
-    story_name = config.get("course_name", "Unknown")
-    lesson_name = data.get("lesson_name", "")
-
+    # 2. PDF
     pdf_path = find_pdf_for_lesson(level, story_name, lesson_name)
-    if not pdf_path or not Path(pdf_path).exists():
-        log(f"  No PDF found for lesson {lesson_name}", "ERROR")
-        result["status"] = "error_no_pdf"
-        return result
-        
-    pdf_steps = extract_steps_from_pdf(pdf_path)
-    log(f"  Extracted {len(pdf_steps)} steps from PDF.")
+    pdf_sentences: List[str] = []
+    if pdf_path and Path(pdf_path).exists():
+        pdf_sentences = extract_sentences_from_pdf(pdf_path)
+        log(f"  PDF: {len(pdf_sentences)} sentences")
+    else:
+        log(f"  no PDF for '{lesson_name}' — audio-only mode", "WARN")
 
-    # 5. Transcription & Alignment
+    # 3. Reconcile
+    log("reconcile...", "STEP")
     try:
-        segments = transcribe_segments(audio, pdf_steps)
+        steps, report, whisper_words = reconcile(
+            audio, pdf_sentences, profile_name=ACCURACY_MODE,
+        )
     except Exception as exc:
-        log(f"  Whisper error: {str(exc)[:100]}", "ERROR")
-        result["status"] = "error_whisper"
+        log(f"reconcile error: {str(exc)[:160]}", "ERROR")
+        traceback.print_exc()
+        result["status"] = "error_reconcile"
+        return result
+
+    if not steps:
+        log("no steps after reconcile — skip", "WARN")
+        result["status"] = "skip_empty_steps"
+        return result
+
+    log(f"  kept={report.get('kept',0)} added={report.get('added',0)} "
+        f"interpolated={report.get('swapped',0)} -> {len(steps)}")
+
+    # 4. Refine timing
+    log("refine timing...", "STEP")
+    try:
+        segments = refine_segments(audio, steps, whisper_words, CFG)
+    except Exception as exc:
+        log(f"refine error: {str(exc)[:160]}", "ERROR")
+        result["status"] = "error_alignment"
         return result
 
     if not segments:
-        log("  No speech detected — skip", "WARN")
+        log("no segments after refine", "WARN")
         result["status"] = "skip_no_speech"
         return result
 
-    # Clamp end times to video duration
+    # Clamp end to audio duration
     if duration > 0:
         for seg in segments:
             seg["end"] = min(seg["end"], duration)
 
-    # 6. Save extracted output to text file
-    safe_name = re.sub(r'[^\w\s-]', '', f"{level}_{story_name}_{lesson_name}")
-    txt_file_path = WORK_DIR / f"{safe_name}_steps.txt"
-    
-    with open(txt_file_path, "w", encoding="utf-8") as tf:
+    # 5. Save TXT + JSON debug
+    safe = re.sub(r"[^\w\s-]", "", f"{level}_{story_name}_{lesson_name}")
+    txt = STEPS_DIR / f"{safe}_steps.txt"
+    with open(txt, "w", encoding="utf-8") as tf:
         for i, s in enumerate(segments):
-            tf.write(f"Level: {level} | Story: {story_name} | Bài: {lesson_num} | Lesson: {lesson_name} | Step: {i+1} | Time: {secs_to_time(s['start'])} - {secs_to_time(s['end'])} | Content: {s['text']}\n")
-    log(f"  Saved TXT file: {txt_file_path.name}")
+            tf.write(
+                f"Level: {level} | Story: {story_name} | Bài: {lesson_num} | "
+                f"Lesson: {lesson_name} | Step: {i+1} | "
+                f"Time: {secs_to_time(s['start'])} - {secs_to_time(s['end'])} | "
+                f"Content: {s['text']}\n"
+            )
+
+    with open(SEGMENTS_DIR / f"{lesson_key}_segments.json", "w", encoding="utf-8") as f:
+        json.dump(segments, f, indent=2, ensure_ascii=False)
+    with open(DEBUG_DIR / f"{lesson_key}_reconcile_report.json", "w", encoding="utf-8") as f:
+        # remove non-serializable entries
+        slim = {k: v for k, v in report.items() if k != "steps_meta"}
+        json.dump(slim, f, indent=2, ensure_ascii=False)
+
+    debug_alignment = []
+    meta = report.get("steps_meta", steps)
+    for idx, s in enumerate(segments):
+        m = meta[idx] if idx < len(meta) else {}
+        debug_alignment.append({
+            "expected": s["text"],
+            "start_raw": s.get("start_raw", s["start"]),
+            "end_raw": s.get("end_raw", s["end"]),
+            "start_refined": s["start"],
+            "end_refined": s["end"],
+            "content_confidence": s.get("content_confidence", 1.0),
+            "timing_confidence": s.get("timing_confidence", 1.0),
+            "overall_confidence": s.get("overall_confidence", 1.0),
+            "source": m.get("source", s.get("source", "unknown")),
+        })
+    with open(DEBUG_DIR / f"{lesson_key}_alignment_debug.json", "w", encoding="utf-8") as f:
+        json.dump(debug_alignment, f, indent=2, ensure_ascii=False)
 
     result["segments"] = len(segments)
 
-    # Log all segments
-    log(f"  Final segments ({len(segments)} total):")
-    for s in segments:
-        log(f"    [{secs_to_time(s['start'])} -> {secs_to_time(s['end'])}]  \"{s['text'][:60]}\"")
+    # Brief overlap / confidence summary
+    low_conf = sum(1 for s in segments if s.get("content_confidence", 1.0) < 0.5)
+    if low_conf:
+        log(f"  {low_conf}/{len(segments)} segments have content_confidence<0.5", "WARN")
 
-    # Verify no overlaps
-    overlap_found = False
-    for i in range(len(segments) - 1):
-        gap = segments[i + 1]["start"] - segments[i]["end"]
-        if gap < 0:
-            log(f"  OVERLAP step {i+1}/{i+2}: gap={gap:.3f}s", "ERROR")
-            overlap_found = True
-        elif gap < MIN_GAP_SECS:
-            log(f"  Tight gap step {i+1}/{i+2}: {gap:.3f}s", "WARN")
-    if not overlap_found:
-        log("  Overlap check OK")
+    recovered_count = len(report.get("recovered_from_audio", []))
+    display_lesson_confidence_summary(segments, recovered_count, len(pdf_sentences))
 
-    # Save segments JSON
-    with open(AUDIO_DIR / f"lesson_{lesson_num:02d}_segments.json", "w", encoding="utf-8") as f:
-        json.dump(segments, f, indent=2, ensure_ascii=False)
-
-    # 7. Open editor and sync
+    # 6. UI sync
     await page.goto(lesson_url, wait_until="domcontentloaded", timeout=30000)
     await asyncio.sleep(1)
     await click_edit_step(page)
-    ok = await sync_steps_via_ui(page, segments, lesson_num)
+    ok = await sync_steps_via_ui(page, segments, lesson_key)
     result["status"] = "success" if ok else "error_ui"
 
-    # Cleanup: xóa video và audio sau khi xong để tiết kiệm dung lượng
-    for f in [video, audio,
-              AUDIO_DIR / f"lesson_{lesson_num:02d}_segments.json",
-              AUDIO_DIR / f"lesson_{lesson_num:02d}_before_save.png",
-              AUDIO_DIR / f"lesson_{lesson_num:02d}_after_save.png"]:
+    # Cleanup
+    for f in (# audio,
+              SEGMENTS_DIR / f"{lesson_key}_segments.json",
+              SCREENSHOTS_DIR / f"{lesson_key}_before_save.png",
+              SCREENSHOTS_DIR / f"{lesson_key}_after_save.png"):
         try:
             if f and Path(f).exists():
                 Path(f).unlink()
         except Exception:
             pass
-    log(f"  Cleaned up lesson {lesson_num} files")
 
+    rotate_logs()
+
+    elapsed = time.time() - t_start
+    color = _GR if result["status"] == "success" else _RD
+    print(f"  {color}-> {result['status']}  {len(segments)} segs  {elapsed:.1f}s{_R}")
     return result
 
 
-# ── Entry point ────────────────────────────────────────────────────────────────
-
-def print_header(title: str):
-    """In header đẹp"""
-    print("\n" + "=" * 70)
-    print(f"  {title}")
-    print("=" * 70)
+# ── Log rotation ──────────────────────────────────────────────────────────────
+MAX_LOG_LESSONS = 10
 
 
-async def load_or_select_config() -> dict:
-    """Load config từ file hoặc chạy menu để chọn"""
-    
-    # Kiểm tra xem đã có config chưa
+def rotate_logs():
+    for directory, pattern in [(STEPS_DIR, "*_steps.txt"),
+                                (SCREENSHOTS_DIR, "*.png"),
+                                (SEGMENTS_DIR, "*.json")]:
+        files = sorted(directory.glob(pattern), key=lambda f: f.stat().st_mtime, reverse=True)
+        for old in files[MAX_LOG_LESSONS:]:
+            try: old.unlink()
+            except Exception: pass
+
+
+# ── Config loading ────────────────────────────────────────────────────────────
+async def load_or_select_config() -> Optional[dict]:
     if CONFIG_FILE.exists():
-        print_header("💾 TÌM THẤY CONFIG TỪ LẦN CHẠY TRƯỚC")
-        
         try:
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                 config = json.load(f)
-            
-            print(f"\nLevel: {config.get('level', 'N/A')}")
-            print(f"Story: {config.get('course_name', 'N/A')}")
-            print(f"Lessons: {len(config.get('lesson_urls', []))}")
-            
-            choice = input("\nSử dụng config này? (y/n, mặc định n): ").strip().lower()
-            
+            print(f"\n{_YL}{_B}Config from previous run:{_R}")
+            print(f"  Level   : {config.get('level','N/A')}")
+            print(f"  Story   : {config.get('course_name','N/A')}")
+            print(f"  Lessons : {len(config.get('lesson_urls', []))}")
+            choice = input(f"\n  {_YL}Use this config? (y/n, default n): {_R}").strip().lower()
             if choice == "y":
-                print("\n✅ Sử dụng config cũ")
+                log("using cached config", "OK")
                 return config
-            else:
-                print("\n🗑️  Xóa config cũ, chạy menu mới")
-                CONFIG_FILE.unlink()
-        
-        except Exception as e:
-            print(f"\n⚠️  Lỗi đọc config: {e}")
-            print("Chạy menu mới...")
-    
-    # Chạy menu để chọn
-    print_header("📋 CHỌN LESSONS")
-    
-    result = await interactive_menu()
-    
-    if not result:
-        print("\n❌ Menu đã hủy hoặc không có lựa chọn!")
+            CONFIG_FILE.unlink()
+            log("cleared config — running menu", "WARN")
+        except Exception as exc:
+            log(f"config read error: {exc}", "WARN")
+
+    if not await interactive_menu():
         return None
-    
-    # Kiểm tra config đã được tạo chưa
     if not CONFIG_FILE.exists():
-        print("\n❌ Không tìm thấy config! Menu có thể đã bị lỗi.")
+        log("no config after menu", "ERROR")
         return None
-    
-    # Load config vừa tạo
     with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-        config = json.load(f)
-    
-    return config
+        return json.load(f)
 
 
+# ── Run ───────────────────────────────────────────────────────────────────────
 async def run() -> None:
-    log("=" * 60)
-    log("LittleCat Subtitle Sync v5  (video download + Whisper medium)")
-    log("=" * 60)
+    log(f"LittleCat pipeline — {ACCURACY_MODE.upper()}", "HEAD")
 
-    # Load hoặc chọn config
     config = await load_or_select_config()
-    
     if not config:
-        log("ERROR: No config available", "ERROR")
-        return
-    
-    lesson_urls = config.get("lesson_urls", [])
-    
-    if not lesson_urls:
-        log("ERROR: No lessons in config", "ERROR")
-        return
-    
-    print_header("🚀 BẮT ĐẦU XỬ LÝ")
-    print(f"Level: {config.get('level', 'N/A')}")
-    print(f"Story: {config.get('course_name', 'N/A')}")
-    print(f"Lessons: {len(lesson_urls)}")
-    
-    input("\nNhấn Enter để bắt đầu...")
+        log("no config", "ERROR"); return
 
-    all_results = []
+    lesson_urls = config.get("lesson_urls", [])
+    if not lesson_urls:
+        log("no lessons", "ERROR"); return
+
+    total = len(lesson_urls)
+    print(f"\n{_MG}{_B}LittleCat pipeline  •  {ACCURACY_MODE.upper()}  •  {total} lessons{_R}")
+    input(f"\n  {_YL}Press Enter to start...{_R}")
+
+    all_results: List[Dict[str, Any]] = []
+    t_run = time.time()
 
     async with async_playwright() as pw:
         ctx = await pw.chromium.launch_persistent_context(
@@ -976,56 +666,59 @@ async def run() -> None:
             executable_path=EDGE_EXE,
             channel="msedge",
             headless=False,
-            args=[
-                "--profile-directory=Default",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--disable-extensions",
-            ],
+            ignore_https_errors=True,
+            args=["--profile-directory=Default", "--no-first-run",
+                  "--no-default-browser-check", "--disable-extensions"],
             viewport={"width": 1400, "height": 900},
         )
         page = ctx.pages[0] if ctx.pages else await ctx.new_page()
 
         try:
-            get_whisper()  # preload model
+            log("preloading WhisperX + align models...", "STEP")
+            preload_models(ACCURACY_MODE)
+            log("models ready", "OK")
 
             for i, lesson_info in enumerate(lesson_urls, 1):
                 url = lesson_info.get("url")
-                name = lesson_info.get("name", "Unknown")
-                
-                log(f"\n{'='*60}")
-                log(f"LESSON {i}/{len(lesson_urls)}: {name}")
-                log(f"URL: {url}")
-                
+                lesson_config = dict(config)
+                if lesson_info.get("story_name"):
+                    lesson_config["course_name"] = lesson_info["story_name"]
                 try:
-                    result = await process_lesson(page, url, i, config)
+                    result = await process_lesson(page, url, i, total, lesson_config)
                     all_results.append(result)
-                    log(f"  => Lesson {i}: {result['status']} ({result.get('segments', 0)} segs)")
+                    log(f"lesson {i}/{total} — {result['status']} "
+                        f"({result.get('segments',0)} segs)",
+                        "OK" if result["status"] == "success" else "WARN")
                 except KeyboardInterrupt:
-                    log("Interrupted")
-                    break
+                    log("interrupted by user", "WARN"); break
                 except Exception as exc:
-                    log(f"  Lesson {i} unhandled: {str(exc)[:100]}", "ERROR")
+                    log(f"lesson {i} unhandled: {str(exc)[:120]}", "ERROR")
                     traceback.print_exc()
                     all_results.append({
                         "lesson_num": i, "url": url,
                         "status": "error_unhandled", "error": str(exc),
                     })
                 await asyncio.sleep(1)
-
         except Exception as exc:
-            log(f"Fatal: {str(exc)[:100]}", "ERROR")
+            log(f"fatal: {str(exc)[:120]}", "ERROR")
             traceback.print_exc()
         finally:
             with open(RESULTS_FILE, "w", encoding="utf-8") as f:
                 json.dump(all_results, f, indent=2, ensure_ascii=False)
 
+            elapsed = time.time() - t_run
             success = sum(1 for r in all_results if r.get("status") == "success")
-            errors  = sum(1 for r in all_results if "error" in r.get("status", ""))
-            log(f"\n{'='*60}")
-            log(f"DONE: {success} OK | {errors} errors | {len(all_results)} total")
+            print(f"\n{_GR}{_B}Done. {success}/{len(all_results)} success "
+                  f"in {elapsed:.0f}s ({elapsed/60:.1f}min){_R}")
 
-            await asyncio.sleep(30)
+            cache = WORK_DIR / "course_structure.json"
+            try:
+                if cache.exists():
+                    cache.unlink()
+            except Exception:
+                pass
+
+            await asyncio.sleep(10)
             await ctx.close()
 
 
